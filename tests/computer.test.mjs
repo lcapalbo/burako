@@ -939,7 +939,7 @@ describe('turnos de la computadora', () => {
       deadTaken: true,
     });
 
-    const next = runComputerTurn(state);
+    const next = runComputerTurn(state, DEFAULT_AI_PREFERENCES, () => 0.99);
 
     assert.equal(next.phase, 'round-over');
     assert.equal(next.players[1].hand.length, 0);
@@ -949,6 +949,50 @@ describe('turnos de la computadora', () => {
       meld.kind === 'leg'
       && meld.tiles.some((item) => item.id === greenNine.id)
       && meld.tiles.some((item) => item.id === blueNine.id)));
+  });
+
+  it('Bender completa segunda canasta al sumar fichas del pozo y un comodín', () => {
+    const twelveLeg = {
+      id: 'bender-twelve-leg',
+      kind: 'leg',
+      tiles: ['red', 'green', 'blue', 'blue'].map((color, index) =>
+        tile(`bender-twelve-existing-${index}`, color, 12)),
+      team: 1,
+    };
+    const existingCanasta = {
+      id: 'bender-existing-canasta',
+      kind: 'leg',
+      tiles: ['red', 'green', 'yellow', 'blue', 'red', 'green', 'yellow'].map((color, index) =>
+        tile(`bender-existing-canasta-${index}`, color, 13)),
+      team: 1,
+    };
+    const joker = tile('joker-bender', null, 0, 'joker');
+    const two = tile('bender-two', 'green', 2);
+    const yellowTwelve = tile('yellow-12-1', 'yellow', 12);
+    const redTwelve = tile('red-12-1', 'red', 12);
+    const state = computerState({
+      hand: [joker, two],
+      melds: [twelveLeg, existingCanasta],
+      stock: [tile('bender-stock-blue', 'blue', 10), tile('bender-stock-green', 'green', 9)],
+      discard: [tile('bender-discard-four', 'green', 4), tile('bender-discard-nine', 'red', 9), yellowTwelve, tile('bender-discard-three', 'yellow', 3), redTwelve],
+      deadTaken: true,
+      opponentHand: [tile('bender-opponent-yellow-twelve', 'yellow', 12)],
+      opponentDeadTaken: true,
+    });
+    const benderProfile = AI_PROFILES.find((profile) => profile.id === 'bender');
+    const benderState = {
+      ...state,
+      players: state.players.map((player) =>
+        player.id === 1 ? { ...player, aiProfileId: 'bender' } : player),
+    };
+
+    const next = runComputerTurn(benderState, benderProfile.preferences, () => 0.99);
+
+    const completedTwelveLeg = next.melds.find((meld) => meld.id === twelveLeg.id);
+    assert.equal(isCanasta(completedTwelveLeg), true);
+    assert.ok(completedTwelveLeg.tiles.some((item) => item.id === yellowTwelve.id));
+    assert.ok(completedTwelveLeg.tiles.some((item) => item.id === redTwelve.id));
+    assert.ok(completedTwelveLeg.tiles.some((item) => item.id === joker.id));
   });
 
   it('levanta el pozo cuando una ficha lleva un juego de cinco a seis', () => {

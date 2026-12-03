@@ -431,9 +431,13 @@ function canCompleteCanastaOnOwnMeldFromDiscard(
   lifted: GameState,
   playerId: number,
   discardWindow: number,
+  allowAdditionalCanasta = false,
 ): boolean {
   const team = state.players[playerId].team;
-  if (state.melds.some((meld) => meld.team === team && isCanasta(meld))) return false;
+  if (
+    !allowAdditionalCanasta
+    && state.melds.some((meld) => meld.team === team && isCanasta(meld))
+  ) return false;
   const discardIds = new Set(state.discard.slice(-discardWindow).map((tile) => tile.id));
 
   for (const meld of state.melds) {
@@ -850,7 +854,7 @@ export function runComputerTurnSteps(
   const canTakeDeadFromDiscard = liftedForDead !== null
     && canTakeDeadAfterMeldSequence(liftedForDead, liftedForDead, playerId);
   const canCompleteOwnCanastaFromDiscard = liftedForDead !== null
-    && canCompleteCanastaOnOwnMeldFromDiscard(next, liftedForDead, playerId, discardWindow);
+    && canCompleteCanastaOnOwnMeldFromDiscard(next, liftedForDead, playerId, discardWindow, true);
   const opponentPlayers = next.players.filter((otherPlayer) => otherPlayer.team !== team);
   const opponentMelds = next.melds.filter((meld) => meld.team !== team);
   const opponentNearCut = isOpponentNearCut(opponentMelds, opponentPlayers);
@@ -1069,9 +1073,26 @@ export function runComputerTurnSteps(
               && !canKeepPairsRunWithWild(next, candidate, meld.id))
             || (isWild(tile)
               && !canSupportCanastaWithWild(next, meld, tile, playerId)
+              && hasGuaranteedRoundClosingSequence
+              && !isCanasta(meld)
               && !meldActionClosesRound(candidate, playerId)
               && !wildActionTakesDead(next, candidate, playerId)
               && !canTakeDeadAfterMeldSequence(next, candidate, playerId)
+              && !candidate.melds.some((candidateMeld) =>
+                candidateMeld.id === meld.id
+                && !isCanasta(meld)
+                && isCanasta(candidateMeld)))
+            || (isWild(tile)
+              && !canSupportCanastaWithWild(next, meld, tile, playerId)
+              && !meldActionClosesRound(candidate, playerId)
+              && !wildActionTakesDead(next, candidate, playerId)
+              && !canTakeDeadAfterMeldSequence(next, candidate, playerId)
+              && !(next.melds.some((existingMeld) =>
+                existingMeld.team === team && isCanasta(existingMeld))
+                && candidate.melds.some((candidateMeld) =>
+                  candidateMeld.id === meld.id
+                  && !isCanasta(meld)
+                  && isCanasta(candidateMeld)))
               && !(hasGuaranteedRoundClosingSequence
                 && canCloseAfterMeldSequence(candidate, playerId)))
           ) continue;
