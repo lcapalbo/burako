@@ -878,6 +878,79 @@ describe('turnos de la computadora', () => {
       && meld.tiles.some((item) => item.id === 'multivac-hand-blue-three')), false);
   });
 
+  it('arma canasta con el pozo, aprovecha comodines para armar una sucia, juego extra y extender existentes para poder cortar', () => {
+    const greenThree = tile('green-3-1', 'green', 3);
+    const greenTwelve = tile('green-12-0', 'green', 12);
+    const yellowTwelve = tile('yellow-12-1', 'yellow', 12);
+    const yellowTen = tile('yellow-10-0', 'yellow', 10);
+    const yellowThree = tile('yellow-3-1', 'yellow', 3);
+    const greenNine = tile('green-9-1', 'green', 9);
+    const blueNine = tile('blue-9-0', 'blue', 9);
+    const twoGreen = tile('green-2-0', 'green', 2);
+    const twoRed = tile('red-2-1', 'red', 2);
+    const twoBlue = tile('blue-2-1', 'blue', 2);
+
+    const leg4 = {
+      id: 'meld-3-0',
+      kind: 'leg',
+      tiles: [4, 4, 4, 4, 4].map((value, index) =>
+        tile(`leg4-${index}`, ['red', 'yellow', 'yellow', 'green', 'green'][index], value)),
+      team: 1,
+    };
+    const leg11 = {
+      id: 'meld-3-1',
+      kind: 'leg',
+      tiles: [tile('yellow-11-1', 'yellow', 11), tile('green-11-0', 'green', 11), tile('yellow-11-0', 'yellow', 11), tile('red-11-1', 'red', 11), tile('green-11-1', 'green', 11), tile('blue-11-1', 'blue', 11)],
+      team: 1,
+    };
+    const leg8 = {
+      id: 'meld-3-2',
+      kind: 'leg',
+      tiles: ['green', 'blue', 'red', 'blue', 'yellow'].map((color, index) =>
+        tile(`leg8-${index}`, color, 8)),
+      team: 1,
+    };
+    const leg5 = {
+      id: 'meld-3-3',
+      kind: 'leg',
+      tiles: ['blue', 'green', 'yellow', 'yellow', 'red'].map((color, index) =>
+        tile(`leg5-${index}`, color, 5)),
+      team: 1,
+    };
+    const leg3 = {
+      id: 'meld-3-6',
+      kind: 'leg',
+      tiles: ['blue', 'blue', 'green', 'red', 'yellow', 'red'].map((color, index) =>
+        tile(`leg3-${index}`, color, 3)),
+      team: 1,
+    };
+    const leg12 = {
+      id: 'meld-3-7',
+      kind: 'leg',
+      tiles: ['yellow', 'blue', 'red', 'blue'].map((color, index) =>
+        tile(`leg12-${index}`, color, 12)),
+      team: 1,
+    };
+    const state = computerState({
+      hand: [twoGreen, twoRed, twoBlue, greenNine, blueNine],
+      melds: [leg4, leg11, leg8, leg5, leg3, leg12],
+      stock: [greenThree, greenTwelve],
+      discard: [yellowTwelve, yellowTen, yellowThree],
+      deadTaken: true,
+    });
+
+    const next = runComputerTurn(state);
+
+    assert.equal(next.phase, 'round-over');
+    assert.equal(next.players[1].hand.length, 0);
+    assert.equal(next.discard.at(-1).id, yellowTen.id);
+    assert.equal(isCanasta(next.melds.find((meld) => meld.id === leg11.id)), true);
+    assert.ok(next.melds.some((meld) =>
+      meld.kind === 'leg'
+      && meld.tiles.some((item) => item.id === greenNine.id)
+      && meld.tiles.some((item) => item.id === blueNine.id)));
+  });
+
   it('levanta el pozo cuando una ficha lleva un juego de cinco a seis', () => {
     const meld = {
       id: 'computer-six-tile-meld',

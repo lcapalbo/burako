@@ -650,12 +650,40 @@ function canCloseAfterMeldSequence(state: GameState, playerId: number): boolean 
   const teamHasTakenDead = state.players.some((member) => member.team === team && member.deadTaken);
   if (!teamHasTakenDead && state.deadPiles[team]?.length) return false;
 
-  const needsCanasta = !state.melds.some((meld) => meld.team === team && isCanasta(meld));
-  const canPlayOut = (hand: Tile[]) => canMeldHandCompletely(hand, needsCanasta);
-  if (canPlayOut(player.hand)) return true;
-  return player.hand.some((tile) =>
-    tile.id !== state.restrictedDiscardTileId &&
-    canPlayOut(player.hand.filter((handTile) => handTile.id !== tile.id)));
+  const visited = new Set<string>();
+  const canPlayOut = (current: GameState): boolean => {
+    if (current.phase === 'round-over' || current.phase === 'match-over') return true;
+    const hand = current.players[playerId].hand;
+    const needsCanasta = !current.melds.some((meld) => meld.team === team && isCanasta(meld));
+    if (canMeldHandCompletely(hand, needsCanasta)) return true;
+    if (hand.some((tile) =>
+      tile.id !== current.restrictedDiscardTileId
+      && canMeldHandCompletely(hand.filter((handTile) => handTile.id !== tile.id), needsCanasta)
+    )) return true;
+
+    const key = [
+      hand.map((tile) => tile.id).sort().join(','),
+      ...current.melds
+        .filter((meld) => meld.team === team)
+        .map((meld) => `${meld.id}:${meld.tiles.map((tile) => tile.id).join(',')}`),
+    ].join('|');
+    if (visited.has(key)) return false;
+    visited.add(key);
+
+    for (const meld of current.melds) {
+      if (meld.team !== team) continue;
+      for (const tile of hand) {
+        if (!mayExtendMeld(meld, tile) || getMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
+        const extended = tryRuleAction(() => addToMeld(current, playerId, meld.id, [tile.id]));
+        if (!extended) continue;
+        if (extended.phase === 'round-over' || extended.phase === 'match-over') return true;
+        if (canPlayOut(extended)) return true;
+      }
+    }
+    return false;
+  };
+
+  return canPlayOut(state);
 }
 
 function getRunWildcardPosition(meld: Meld): { index: number; start: number } | null {
@@ -1043,7 +1071,9 @@ export function runComputerTurnSteps(
               && !canSupportCanastaWithWild(next, meld, tile, playerId)
               && !meldActionClosesRound(candidate, playerId)
               && !wildActionTakesDead(next, candidate, playerId)
-              && !canTakeDeadAfterMeldSequence(next, candidate, playerId))
+              && !canTakeDeadAfterMeldSequence(next, candidate, playerId)
+              && !(hasGuaranteedRoundClosingSequence
+                && canCloseAfterMeldSequence(candidate, playerId)))
           ) continue;
           next = candidate;
           steps.push(next);
