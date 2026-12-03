@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createGame as createGameWithRandomStarter, getMeldKind, isCleanMeld } from '../.test-build/game.js';
+import { createGame as createGameWithRandomStarter, getMeldKind, isCanasta, isCleanMeld } from '../.test-build/game.js';
 import { AI_PROFILES, DEFAULT_AI_PREFERENCES } from '../.test-build/aiProfiles.js';
 import { chooseDiscard, findBestMeld, runComputerTurn, runComputerTurnSteps } from '../.test-build/computer.js';
 
@@ -827,6 +827,55 @@ describe('turnos de la computadora', () => {
 
     assert.equal(steps[0].discard.length, 0);
     assert.equal(steps[1].melds[0].tiles.length, 7);
+  });
+
+  it('completa una canasta propia antes de bajar aparte el juego formado con el pozo', () => {
+    const threeLeg = {
+      id: 'multivac-existing-three-leg',
+      kind: 'leg',
+      tiles: [
+        tile('multivac-existing-three-wild', 'blue', 2),
+        tile('multivac-existing-three-green', 'green', 3),
+        tile('multivac-existing-three-red', 'red', 3),
+      ],
+      team: 1,
+    };
+    const multivacProfile = AI_PROFILES.find((profile) => profile.id === 'multivac');
+    const state = computerState({
+      hand: [
+        tile('multivac-hand-blue-three', 'blue', 3),
+        tile('multivac-hand-red-ten', 'red', 10),
+        tile('multivac-hand-blue-four-a', 'blue', 4),
+        tile('multivac-hand-green-twelve-a', 'green', 12),
+        tile('multivac-hand-green-twelve-b', 'green', 12),
+        tile('multivac-hand-green-ten', 'green', 10),
+        tile('multivac-hand-yellow-nine', 'yellow', 9),
+        tile('multivac-hand-red-five', 'red', 5),
+        tile('multivac-hand-blue-four-b', 'blue', 4),
+        tile('multivac-hand-red-three', 'red', 3),
+        tile('multivac-hand-yellow-three', 'yellow', 3),
+      ],
+      melds: [threeLeg],
+      discard: [
+        tile('multivac-pozo-green-three', 'green', 3),
+        tile('multivac-pozo-blue-three', 'blue', 3),
+      ],
+      stock: [tile('multivac-stock', 'blue', 5)],
+    });
+    const multivacState = {
+      ...state,
+      players: state.players.map((player) => player.id === 1
+        ? { ...player, aiProfileId: 'multivac', deadTaken: true }
+        : player),
+    };
+
+    const next = runComputerTurn(multivacState, multivacProfile.preferences, () => 0.99);
+
+    const completedThreeLeg = next.melds.find((meld) => meld.id === threeLeg.id);
+    assert.equal(isCanasta(completedThreeLeg), true);
+    assert.equal(next.melds.filter((meld) => meld.team === 1 && meld.kind === 'leg' && meld.tiles.some((item) => item.value === 3)).length, 1);
+    assert.equal(next.melds.some((meld) => meld.id !== threeLeg.id && meld.kind === 'leg'
+      && meld.tiles.some((item) => item.id === 'multivac-hand-blue-three')), false);
   });
 
   it('levanta el pozo cuando una ficha lleva un juego de cinco a seis', () => {

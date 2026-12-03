@@ -426,7 +426,7 @@ function canExtendMeldWithDiscard(state: GameState, playerId: number, discardWin
   return false;
 }
 
-function canCompleteExistingCanastaFromDiscard(
+function canCompleteCanastaOnOwnMeldFromDiscard(
   state: GameState,
   lifted: GameState,
   playerId: number,
@@ -435,16 +435,39 @@ function canCompleteExistingCanastaFromDiscard(
   const team = state.players[playerId].team;
   if (state.melds.some((meld) => meld.team === team && isCanasta(meld))) return false;
   const discardIds = new Set(state.discard.slice(-discardWindow).map((tile) => tile.id));
-  const discardTilesInHand = lifted.players[playerId].hand.filter((tile) => discardIds.has(tile.id));
 
   for (const meld of state.melds) {
-    if (meld.team !== team || meld.tiles.length !== 6) continue;
-    for (const tile of discardTilesInHand) {
-      if (
-        getMeldKind([...meld.tiles, tile]) === meld.kind
-        && tryRuleAction(() => addToMeld(lifted, playerId, meld.id, [tile.id]))
-      ) return true;
+    if (meld.team !== team || meld.tiles.length >= 7) continue;
+    const needed = 7 - meld.tiles.length;
+    const candidates = lifted.players[playerId].hand;
+    const selected: Tile[] = [];
+    let canComplete = false;
+
+    const search = (start: number): void => {
+      if (selected.length === needed) {
+        if (
+          selected.some((tile) => discardIds.has(tile.id))
+          && getMeldKind([...meld.tiles, ...selected]) === meld.kind
+        ) {
+          const candidate = tryRuleAction(() => addToMeld(lifted, playerId, meld.id, selected.map((tile) => tile.id)));
+          canComplete = candidate?.melds.some((candidateMeld) =>
+            candidateMeld.id === meld.id && isCanasta(candidateMeld)) ?? false;
+        }
+        return;
+      }
+
+      for (let index = start; index < candidates.length; index += 1) {
+        const tile = candidates[index];
+        if (!canStillFormMeld([...selected, ...meld.tiles], tile)) continue;
+        selected.push(tile);
+        search(index + 1);
+        selected.pop();
+        if (canComplete) return;
+      }
     }
+
+    search(0);
+    if (canComplete) return true;
   }
   return false;
 }
@@ -799,7 +822,7 @@ export function runComputerTurnSteps(
   const canTakeDeadFromDiscard = liftedForDead !== null
     && canTakeDeadAfterMeldSequence(liftedForDead, liftedForDead, playerId);
   const canCompleteOwnCanastaFromDiscard = liftedForDead !== null
-    && canCompleteExistingCanastaFromDiscard(next, liftedForDead, playerId, discardWindow);
+    && canCompleteCanastaOnOwnMeldFromDiscard(next, liftedForDead, playerId, discardWindow);
   const opponentPlayers = next.players.filter((otherPlayer) => otherPlayer.team !== team);
   const opponentMelds = next.melds.filter((meld) => meld.team !== team);
   const opponentNearCut = isOpponentNearCut(opponentMelds, opponentPlayers);
