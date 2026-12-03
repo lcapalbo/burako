@@ -1058,6 +1058,19 @@ export function runComputerTurnSteps(
           if (getMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
           const candidate = tryRuleAction(() => addToMeld(next, playerId, meld.id, [tile.id]));
           if (
+            candidate
+            && isWild(tile)
+            && !isCanasta(meld)
+            && candidate.melds.some((candidateMeld) =>
+              candidateMeld.id === meld.id && isCanasta(candidateMeld))
+          ) {
+            next = candidate;
+            steps.push(next);
+            logGameDebug('computer:meld-decision', { action: 'agregar-a-juego', meldId: meld.id, tileIds: [tile.id] });
+            logGameDebug('computer:step-applied', { action: 'agregar-a-juego', state: summarizeGameState(next) });
+            return true;
+          }
+          if (
             !candidate
             || leavesOnlyRestrictedTile(candidate, playerId)
             || (!allowPenalizedCanastaWilds
@@ -1087,12 +1100,10 @@ export function runComputerTurnSteps(
               && !meldActionClosesRound(candidate, playerId)
               && !wildActionTakesDead(next, candidate, playerId)
               && !canTakeDeadAfterMeldSequence(next, candidate, playerId)
-              && !(next.melds.some((existingMeld) =>
-                existingMeld.team === team && isCanasta(existingMeld))
-                && candidate.melds.some((candidateMeld) =>
-                  candidateMeld.id === meld.id
-                  && !isCanasta(meld)
-                  && isCanasta(candidateMeld)))
+              && !candidate.melds.some((candidateMeld) =>
+                candidateMeld.id === meld.id
+                && !isCanasta(meld)
+                && isCanasta(candidateMeld))
               && !(hasGuaranteedRoundClosingSequence
                 && canCloseAfterMeldSequence(candidate, playerId)))
           ) continue;
