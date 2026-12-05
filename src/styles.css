@@ -133,6 +133,10 @@ h1 em { color: var(--coral); font-weight: 500; }
 .table-avatar-left-player .avatar-tooltip::before { top: 9px; left: -5px; transform: rotate(135deg); }
 .table-avatar-right-player .avatar-tooltip { top: 3px; right: calc(100% + 4px); }
 .table-avatar-right-player .avatar-tooltip::before { top: 9px; right: -5px; left: auto; transform: rotate(-45deg); }
+@media (min-width: 1024px) {
+  .top-player-avatar, .bottom-player-avatar, .side-player-avatar { width: 44px; height: 44px; }
+  .avatar-background { width: 40px; height: 40px; }
+}
 .side-player-rack { position: absolute; top: 60px; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; overflow: visible; }
 .right-player-bar .side-player-rack { top: 0; bottom: 100px; justify-content: flex-end; }
 .side-player-rack .tile-face { width: 24px; height: 34px; flex: 0 0 34px; margin-bottom: -16px; border-radius: 3px; }
