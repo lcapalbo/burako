@@ -740,10 +740,21 @@ function canPurifyCanastaByExtending(meld: Meld, candidate: GameState, meldId: s
   return Boolean(updatedMeld && !isCleanMeld(meld) && isCleanMeld(updatedMeld));
 }
 
+function isNaturalRunTwo(meld: Meld, tile: Tile): boolean {
+  if (meld.kind !== 'run' || tile.kind !== 'number' || tile.value !== 2) return false;
+  const runColor = meld.tiles.find((meldTile) =>
+    meldTile.kind === 'number' && meldTile.value !== 2)?.color;
+  return runColor !== null && runColor !== undefined && tile.color === runColor;
+}
+
+function isActionWild(meld: Meld, tile: Tile): boolean {
+  return isWild(tile) && !isNaturalRunTwo(meld, tile);
+}
+
 function canSupportCanastaWithWild(state: GameState, meld: Meld, tile: Tile, playerId: number): boolean {
   const team = state.players[playerId].team;
   return state.mode === 'pairs'
-    && isWild(tile)
+    && isActionWild(meld, tile)
     && meld.team === team
     && isCleanMeld(meld)
     && (meld.tiles.length === 5 || meld.tiles.length === 6)
@@ -752,7 +763,7 @@ function canSupportCanastaWithWild(state: GameState, meld: Meld, tile: Tile, pla
 }
 
 function getWildExtensionPenalty(meld: Meld, tile: Tile): number {
-  if (!isWild(tile)) return 0;
+  if (!isActionWild(meld, tile)) return 0;
   if (!isCanasta(meld)) return -meld.tiles.length;
   const updatedMeld = { ...meld, tiles: [...meld.tiles, tile] };
   const dirtiesCanasta = isCleanMeld(meld) && !isCleanMeld(updatedMeld);
@@ -779,6 +790,7 @@ function canKeepPairsRunWithWild(state: GameState, candidate: GameState, meldId:
 }
 
 function canRelocateRunWildcard(meld: Meld, tile: Tile, candidateMeld: Meld | undefined): boolean {
+  if (isNaturalRunTwo(meld, tile)) return true;
   if (
     meld.kind !== 'run'
     || tile.kind !== 'number'
@@ -1080,7 +1092,7 @@ export function runComputerTurnSteps(
           const candidate = tryRuleAction(() => addToMeld(next, playerId, meld.id, [tile.id]));
           if (
             candidate
-            && isWild(tile)
+            && isActionWild(meld, tile)
             && !isCanasta(meld)
             && candidate.melds.some((candidateMeld) =>
               candidateMeld.id === meld.id && isCanasta(candidateMeld))
@@ -1097,7 +1109,7 @@ export function runComputerTurnSteps(
             || (!allowPenalizedCanastaWilds
               && prioritizeDeadTakingWilds
               && isCanasta(meld)
-              && isWild(tile)
+              && isActionWild(meld, tile)
               && !isPreferredExtension(meld, tile, candidate))
             || (isCanasta(meld)
               && !isPreferredExtension(meld, tile, candidate)
@@ -1110,7 +1122,7 @@ export function runComputerTurnSteps(
             )
               && !canSupportCanastaWithWild(next, meld, tile, playerId)
               && !canKeepPairsRunWithWild(next, candidate, meld.id))
-            || (isWild(tile)
+            || (isActionWild(meld, tile)
               && !canSupportCanastaWithWild(next, meld, tile, playerId)
               && hasGuaranteedRoundClosingSequence
               && !isCanasta(meld)
@@ -1121,7 +1133,7 @@ export function runComputerTurnSteps(
                 candidateMeld.id === meld.id
                 && !isCanasta(meld)
                 && isCanasta(candidateMeld)))
-            || (isWild(tile)
+            || (isActionWild(meld, tile)
               && !canSupportCanastaWithWild(next, meld, tile, playerId)
               && !meldActionClosesRound(candidate, playerId)
               && !wildActionTakesDead(next, candidate, playerId)

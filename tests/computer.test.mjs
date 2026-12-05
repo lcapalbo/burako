@@ -1355,6 +1355,65 @@ describe('turnos de la computadora', () => {
     assert.equal(individual.some((step) => step.melds.length > 0), false);
   });
 
+  it('Data convierte una escalera verde 3-7 en canasta pura con el 1 y el 2 del pozo', () => {
+    const greenRun = {
+      id: 'data-pure-green-run',
+      kind: 'run',
+      tiles: [3, 4, 5, 6, 7].map((value) =>
+        tile(`data-pure-green-${value}`, 'green', value)),
+      team: 1,
+    };
+    const joker = tile('joker', null, 0, 'joker');
+    const yellowRun = {
+      id: 'data-yellow-run',
+      kind: 'run',
+      tiles: [3, 4, 5, 6, 7, 9, 10].map((value) =>
+        tile(`data-yellow-${value}`, 'yellow', value)).concat(joker),
+      team: 1,
+    };
+    const twelveLeg = {
+      id: 'data-twelve-leg',
+      kind: 'leg',
+      tiles: ['green', 'blue', 'red', 'yellow', 'blue'].map((color, index) =>
+        tile(`data-twelve-${index}`, color, 12)),
+      team: 1,
+    };
+    const redTwelve = tile('red-12-1', 'red', 12);
+    const greenOneInPile = tile('green-1-1', 'green', 1);
+    const yellowEight = tile('yellow-8-1', 'yellow', 8);
+    const greenOne = tile('green-1-0', 'green', 1);
+    const greenTwo = tile('green-2-1', 'green', 2);
+    const state = computerState({
+      hand: [
+        tile('blue-13-0', 'blue', 13),
+        tile('blue-13-1', 'blue', 13),
+        greenOne,
+        greenTwo,
+      ],
+      melds: [greenRun, yellowRun, twelveLeg],
+      stock: [],
+      discard: [redTwelve, greenOneInPile, yellowEight],
+      deadTaken: true,
+      opponentDeadTaken: true,
+      phase: 'draw',
+      mode: 'pairs',
+    });
+    const dataProfile = AI_PROFILES.find((profile) => profile.id === 'data');
+    const dataState = {
+      ...state,
+      players: state.players.map((player) =>
+        player.id === 1 ? { ...player, aiProfileId: 'data' } : player),
+    };
+
+    const next = runComputerTurn(dataState, dataProfile.preferences, () => 0.99);
+    const completedGreenRun = next.melds.find((meld) => meld.id === greenRun.id);
+
+    assert.ok(completedGreenRun.tiles.some((item) => item.id === greenOne.id));
+    assert.ok(completedGreenRun.tiles.some((item) => item.id === greenTwo.id));
+    assert.equal(isCleanMeld(completedGreenRun), true);
+    assert.equal(completedGreenRun.tiles.length, 7);
+  });
+
   it('en parejas agrega un comodín a juegos limpios largos si el rival levantó el muerto, y prefiere la escalera', () => {
     const joker = tile('pair-support-joker', null, 0, 'joker');
     const leg = {
@@ -2115,7 +2174,7 @@ describe('turnos de la computadora', () => {
     const blueRun = deadTakenStep.melds.find((meld) => meld.id === 'robotina-indirect-blue-run');
     const redCanasta = deadTakenStep.melds.find((meld) => meld.id === 'robotina-indirect-red-canasta');
     assert.ok(blueRun.tiles.some((item) => item.value === 2));
-    assert.equal(redCanasta.tiles.length, 8);
+    assert.equal(redCanasta.tiles.length, 9);
     assert.ok(deadTakenStep.melds
       .filter((meld) => meld.team === 1 && meld.id !== redCanasta.id)
       .flatMap((meld) => meld.tiles)
