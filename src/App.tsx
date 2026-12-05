@@ -662,6 +662,7 @@ export default function App() {
     pauseComputerTurnRef.current = false;
     setGame(nextGame);
     setShowAvatarNames(false);
+    setMeldDensity('normal');
     setDiscardDensity('normal');
     setRecentlyChangedTileIds([]);
     setRecentlyDiscardedTileIds([]);
