@@ -778,12 +778,12 @@ function canKeepPairsRunWithWild(state: GameState, candidate: GameState, meldId:
     || (wildcardIndex > 0 && wildcardIndex < meld.tiles.length - 1);
 }
 
-function canRelocateRunJoker(meld: Meld, tile: Tile, candidateMeld: Meld | undefined): boolean {
+function canRelocateRunWildcard(meld: Meld, tile: Tile, candidateMeld: Meld | undefined): boolean {
   if (
     meld.kind !== 'run'
     || tile.kind !== 'number'
     || tile.value === 2
-    || !meld.tiles.some((meldTile) => meldTile.kind === 'joker')
+    || !meld.tiles.some(isWild)
   ) return false;
 
   const wildcardPosition = getRunWildcardPosition(meld);
@@ -1103,7 +1103,7 @@ export function runComputerTurnSteps(
               && !isPreferredExtension(meld, tile, candidate)
               && !(hasGuaranteedDeadTakingSequence
                 && canTakeDeadAfterMeldSequence(next, candidate, playerId)))
-            || (!canRelocateRunJoker(
+            || (!canRelocateRunWildcard(
               meld,
               tile,
               candidate.melds.find((candidateMeld) => candidateMeld.id === meld.id),

@@ -1723,6 +1723,60 @@ describe('turnos de la computadora', () => {
     assert.ok(next.melds[0].tiles.some((item) => item.id === joker.id));
   });
 
+  it('Sonny reubica comodín por ficha robada y completa canasta de escalera', () => {
+    const redFour = tile('sonny-scenario-red-four', 'red', 4);
+    const wildTwo = tile('sonny-scenario-wild-two', 'yellow', 2);
+    const run = {
+      id: 'sonny-scenario-red-run',
+      kind: 'run',
+      tiles: [
+        tile('sonny-scenario-red-three', 'red', 3),
+        wildTwo,
+        ...[5, 6, 7, 8].map((value) =>
+          tile(`sonny-scenario-red-${value}`, 'red', value)),
+      ],
+      team: 0,
+    };
+    const state = computerState({
+      hand: [
+        tile('sonny-scenario-red-thirteen', 'red', 13),
+        tile('sonny-scenario-yellow-eight', 'yellow', 8),
+      ],
+      melds: [run],
+      stock: [
+        tile('sonny-scenario-red-one', 'red', 1),
+        redFour,
+      ],
+      mode: 'pairs',
+      phase: 'draw',
+    });
+    const sonnyProfile = AI_PROFILES.find((profile) => profile.id === 'sonny');
+    const sonnyState = {
+      ...state,
+      players: state.players.map((player) => player.id === 2
+        ? {
+            ...player,
+            aiProfileId: 'sonny',
+            hand: [
+              tile('sonny-scenario-red-thirteen', 'red', 13),
+              tile('sonny-scenario-yellow-eight', 'yellow', 8),
+            ],
+          }
+        : player),
+      currentPlayer: 2,
+    };
+
+    const steps = runComputerTurnSteps(sonnyState, sonnyProfile.preferences, () => 0.99, 2);
+    const next = steps.at(-1);
+    const completedRun = next.melds.find((meld) => meld.id === run.id);
+
+    assert.ok(steps.some((step) => step.players[2].hand.some((item) => item.id === redFour.id)));
+    assert.ok(completedRun);
+    assert.ok(completedRun.tiles.some((item) => item.id === redFour.id), completedRun.tiles.map((item) => item.id).join(','));
+    assert.ok(completedRun.tiles.some((item) => item.id === wildTwo.id), completedRun.tiles.map((item) => item.id).join(','));
+    assert.ok(completedRun.tiles.length >= 7);
+  });
+
   it('reubica comodín tras levantar el pozo y extender la escalera con fichas de pozo y mano', () => {
     const joker = tile('multivac-scenario-joker', null, 0, 'joker');
     const yellowRun = {
