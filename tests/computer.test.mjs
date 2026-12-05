@@ -1723,6 +1723,62 @@ describe('turnos de la computadora', () => {
     assert.ok(next.melds[0].tiles.some((item) => item.id === joker.id));
   });
 
+  it('reubica comodín tras levantar el pozo y extender la escalera con fichas de pozo y mano', () => {
+    const joker = tile('multivac-scenario-joker', null, 0, 'joker');
+    const yellowRun = {
+      id: 'multivac-scenario-yellow-run',
+      kind: 'run',
+      tiles: [
+        tile('multivac-scenario-yellow-six', 'yellow', 6),
+        tile('multivac-scenario-yellow-seven', 'yellow', 7),
+        joker,
+        tile('multivac-scenario-yellow-nine', 'yellow', 9),
+      ],
+      team: 1,
+    };
+    const yellowEight = tile('multivac-scenario-yellow-eight', 'yellow', 8);
+    const yellowEleven = tile('multivac-scenario-yellow-eleven', 'yellow', 11);
+    const state = computerState({
+      hand: [
+        tile('multivac-scenario-red-seven', 'red', 7),
+        tile('multivac-scenario-red-nine', 'red', 9),
+        tile('multivac-scenario-yellow-three', 'yellow', 3),
+        yellowEleven,
+        tile('multivac-scenario-green-twelve', 'green', 12),
+        tile('multivac-scenario-blue-eleven', 'blue', 11),
+      ],
+      melds: [yellowRun],
+      discard: [
+        tile('multivac-scenario-green-three', 'green', 3),
+        tile('multivac-scenario-green-five', 'green', 5),
+        tile('multivac-scenario-yellow-seven-two', 'yellow', 7),
+        tile('multivac-scenario-blue-twelve', 'blue', 12),
+        yellowEight,
+      ],
+      stock: [
+        tile('multivac-scenario-blue-seven', 'blue', 7),
+        tile('multivac-scenario-green-one', 'green', 1),
+        tile('multivac-scenario-green-two', 'green', 2),
+      ],
+      mode: 'pairs',
+      phase: 'draw',
+    });
+    const multivacProfile = AI_PROFILES.find((profile) => profile.id === 'multivac');
+    const multivacState = {
+      ...state,
+      players: state.players.map((player) => player.id === 1 ? { ...player, aiProfileId: 'multivac' } : player),
+    };
+
+    const steps = runComputerTurnSteps(multivacState, multivacProfile.preferences, () => 0.99);
+    const next = steps.at(-1);
+    const run = next.melds.find((meld) => meld.id === yellowRun.id);
+
+    assert.equal(steps[0].discard.length, 0);
+    assert.ok(run.tiles.some((item) => item.id === yellowEight.id), `missing 8: ${run.tiles.map((item) => item.id).join(',')}`);
+    assert.ok(run.tiles.some((item) => item.id === yellowEleven.id), `missing 11: ${run.tiles.map((item) => item.id).join(',')}`);
+    assert.ok(run.tiles.some((item) => item.id === joker.id), `missing joker: ${run.tiles.map((item) => item.id).join(',')}`);
+  });
+
   it('levanta el pozo para completar canasta, bajar juegos y cortar mano', () => {
     const melds = [
       {

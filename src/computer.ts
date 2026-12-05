@@ -778,6 +778,27 @@ function canKeepPairsRunWithWild(state: GameState, candidate: GameState, meldId:
     || (wildcardIndex > 0 && wildcardIndex < meld.tiles.length - 1);
 }
 
+function canRelocateRunJoker(meld: Meld, tile: Tile, candidateMeld: Meld | undefined): boolean {
+  if (
+    meld.kind !== 'run'
+    || tile.kind !== 'number'
+    || tile.value === 2
+    || !meld.tiles.some((meldTile) => meldTile.kind === 'joker')
+  ) return false;
+
+  const wildcardPosition = getRunWildcardPosition(meld);
+  if (
+    wildcardPosition
+    && RUN_SEQUENCE_VALUES[wildcardPosition.start + wildcardPosition.index] === tile.value
+  ) return true;
+
+  if (!candidateMeld) return false;
+  const wildcardIndex = getRunWildcardIndex(candidateMeld);
+  return wildcardIndex !== null
+    && wildcardIndex > 0
+    && wildcardIndex < candidateMeld.tiles.length - 1;
+}
+
 function tryRuleAction(action: () => GameState): GameState | null {
   try {
     return action();
@@ -1082,7 +1103,12 @@ export function runComputerTurnSteps(
               && !isPreferredExtension(meld, tile, candidate)
               && !(hasGuaranteedDeadTakingSequence
                 && canTakeDeadAfterMeldSequence(next, candidate, playerId)))
-            || (!canSupportCanastaWithWild(next, meld, tile, playerId)
+            || (!canRelocateRunJoker(
+              meld,
+              tile,
+              candidate.melds.find((candidateMeld) => candidateMeld.id === meld.id),
+            )
+              && !canSupportCanastaWithWild(next, meld, tile, playerId)
               && !canKeepPairsRunWithWild(next, candidate, meld.id))
             || (isWild(tile)
               && !canSupportCanastaWithWild(next, meld, tile, playerId)
