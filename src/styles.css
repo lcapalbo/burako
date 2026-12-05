@@ -12,6 +12,8 @@
   --coral: #dc704e;
   --lemon: #dce88a;
   --paper: #f2f4ed;
+  --tile-back-light: #78c5e5;
+  --tile-back-dark: #6ab6d7;
 }
 
 * { box-sizing: border-box; }
@@ -142,7 +144,7 @@ h1 em { color: var(--coral); font-weight: 500; }
 .side-player-rack .tile-face { width: 24px; height: 34px; flex: 0 0 34px; margin-bottom: -16px; border-radius: 3px; }
 .side-player-rack .tile-face strong { font-size: 16px; }
 .side-player-rack .tile-mark { top: 2px; left: 3px; font-size: 4px; }
-.hidden-side-tile { display: block; width: 16px; height: 22px; flex: 0 0 22px; margin-bottom: -11px; border: 1px solid #c1d0c6; border-radius: 3px; background: repeating-linear-gradient(45deg, #dae7dc 0 3px, #eaf0e8 3px 6px); }
+.hidden-side-tile { display: block; width: 16px; height: 22px; flex: 0 0 22px; margin-bottom: -11px; border: 1px solid #c1d0c6; border-radius: 3px; background: repeating-linear-gradient(45deg, var(--tile-back-light) 0 3px, var(--tile-back-dark) 3px 6px); }
 .left-player-bar .side-player-rack .tile-face, .left-player-bar .hidden-side-tile { transform: rotate(90deg); }
 .right-player-bar .side-player-rack .tile-face, .right-player-bar .hidden-side-tile { transform: rotate(-90deg); }
 .hand-count { color: #77857d; font-size: 10px; }
@@ -158,7 +160,7 @@ h1 em { color: var(--coral); font-weight: 500; }
 .sort-menu-icon svg { display: block; width: 18px; height: 18px; }
 .sort-menu-label { line-height: 1.2; }
 .hidden-tiles { display: flex; margin-left: auto; margin-right: 76px; }
-.hidden-tiles span { display: block; width: 16px; height: 22px; margin-left: -5px; border: 1px solid #c1d0c6; border-radius: 3px; background: repeating-linear-gradient(45deg, #dae7dc 0 3px, #eaf0e8 3px 6px); }
+.hidden-tiles span { display: block; width: 16px; height: 22px; margin-left: -5px; border: 1px solid #c1d0c6; border-radius: 3px; background: repeating-linear-gradient(45deg, var(--tile-back-light) 0 3px, var(--tile-back-dark) 3px 6px); }
 .top-player-rack { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 3px; max-width: calc(100% - 76px); margin-left: auto; margin-right: 76px; }
 .top-player-rack .tile-face { width: 34px; height: 48px; flex-basis: 34px; margin-right: -8px; border-radius: 4px; }
 .top-player-rack .tile-face strong { font-size: 22px; }
@@ -187,7 +189,7 @@ h1 em { color: var(--coral); font-weight: 500; }
 .discard-preview-tile .tile-face { width: 42px; height: 59px; flex-basis: 42px; margin: 0; }
 .tile-count-badge { position: absolute; right: -5px; bottom: -5px; z-index: 3; }
 .stack-back { position: relative; width: 42px; height: 59px; }
-.stack-back i { position: absolute; display: block; inset: 0; border: 1px solid #d5e0cb; border-radius: 5px; background: repeating-linear-gradient(135deg, #2c8064 0 5px, #226f56 5px 10px); }
+.stack-back i { position: absolute; display: block; inset: 0; border: 1px solid #d5e0cb; border-radius: 5px; background: repeating-linear-gradient(135deg, var(--tile-back-light) 0 5px, var(--tile-back-dark) 5px 10px); }
 .stack-back i:nth-child(1) { transform: translate(-4px, 4px) rotate(-5deg); }
 .stack-back i:nth-child(2) { transform: translate(2px, 2px) rotate(3deg); }
 .stack-back i:nth-child(3) { transform: rotate(0); }
@@ -293,7 +295,7 @@ h1 em { color: var(--coral); font-weight: 500; }
 .tile-flight-layer { position: fixed; z-index: 1000; inset: 0; overflow: hidden; pointer-events: none; }
 .tile-flight { position: fixed; z-index: 1001; display: block; transform-origin: top left; pointer-events: none; will-change: transform; }
 .tile-flight .tile-face { width: 100%; height: 100%; flex: 0 0 100%; margin: 0; }
-.tile-flight-back { display: block; width: 100%; height: 100%; border: 1px solid #d5e0cb; border-radius: 5px; background: repeating-linear-gradient(135deg, #2c8064 0 5px, #226f56 5px 10px); box-shadow: 0 2px 5px rgba(19, 42, 30, .2); }
+.tile-flight-back { display: block; width: 100%; height: 100%; border: 1px solid #d5e0cb; border-radius: 5px; background: repeating-linear-gradient(135deg, var(--tile-back-light) 0 5px, var(--tile-back-dark) 5px 10px); box-shadow: 0 2px 5px rgba(19, 42, 30, .2); }
 .is-flight-arrival { visibility: hidden !important; }
 .tile-face { display: inline-flex; position: relative; flex-direction: column; align-items: center; justify-content: center; width: 56px; height: 78px; flex: 0 0 56px; border: 1px solid rgba(28, 54, 41, .15); border-radius: 5px; color: #172a26; background: #fffefa; box-shadow: 0 2px 5px rgba(19, 42, 30, .1); }
 .tile-face.is-recent { overflow: hidden; animation: recent-tile-glow 1.2s ease-out both; }
