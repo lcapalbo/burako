@@ -9,7 +9,7 @@
       <rect x="240" y="460" width="320" height="300" rx="50" fill="#5A7A9A" />
       <rect x="350" y="460" width="100" height="140" fill="#F5F0E6" />
       <ellipse cx="400" cy="290" rx="175" ry="165" fill="#F2C9A0" />
-      <g fill="#A97A42">
+      <g fill="#A07F40">
         <circle cx="270" cy="180" r="66" />
         <circle cx="330" cy="130" r="70" />
         <circle cx="400" cy="115" r="73" />

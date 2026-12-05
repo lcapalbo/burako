@@ -7,7 +7,7 @@
   <g clip-path="url(#clipCircle)">
     <g transform="translate(400 400) scale(1.18) translate(-400 -400)">
       <path d="M 235 220 Q 235 110 400 105 Q 565 110 565 220 L 565 470 L 240 470 Z" fill="#14141E" />
-      <rect x="240" y="460" width="320" height="300" rx="50" fill="#22222E" />
+      <rect x="240" y="460" width="320" height="300" rx="50" fill="#8E0F22" />
       <rect x="350" y="460" width="100" height="140" fill="#F5F0E6" />
       <ellipse cx="400" cy="290" rx="175" ry="165" fill="#F2C9A0" />
       <path d="M 250 290 Q 250 115 400 110 Q 550 115 550 290 L 520 240 Q 400 200 280 240 Z"

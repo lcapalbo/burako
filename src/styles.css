@@ -52,6 +52,22 @@ h1 em { color: var(--coral); font-weight: 500; }
 .rules-invitation { margin: 10px 0 0; }
 .rules-inline-link { padding: 0; border: 0; color: var(--felt); background: transparent; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .rules-inline-link:hover { color: var(--ink); }
+.welcome-settings { display: flex; width: fit-content; flex-direction: column; align-items: stretch; }
+.welcome-mode-row { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
+.avatar-selection { position: relative; width: fit-content; margin-left: auto; }
+.avatar-menu-trigger { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; color: #64736a; background: transparent; font-size: 12px; font-weight: 700; cursor: pointer; }
+.avatar-preview { position: relative; display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; }
+.avatar-preview .avatar-background { top: 50%; left: 50%; background: var(--coral); transform: translate(-50%, -50%); }
+.avatar-preview img { position: relative; z-index: 1; width: 40px; height: 40px; }
+.avatar-menu-trigger:focus-visible, .avatar-menu-option:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+.avatar-menu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 20; display: flex; gap: 6px; padding: 8px 7px 7px; border: 1px solid #d5ddd4; border-radius: 9px; background: #fffefa; box-shadow: 0 -8px 22px rgba(17, 38, 30, .14), 0 6px 16px rgba(17, 38, 30, .12); }
+.avatar-menu::before { position: absolute; right: 18px; bottom: -6px; width: 10px; height: 10px; border-right: 1px solid #d5ddd4; border-bottom: 1px solid #d5ddd4; background: #fffefa; content: ""; transform: rotate(45deg); }
+.avatar-menu-option { position: relative; display: grid; width: 44px; height: 44px; place-items: center; padding: 3px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+.avatar-menu-option img { display: block; width: 38px; height: 38px; }
+.avatar-menu-option:hover { background: #edf0e5; }
+.avatar-menu-option.is-active { background: #e9eddc; box-shadow: inset 0 0 0 1px var(--felt); }
+.avatar-menu-option.is-active img { width: 42px; height: 42px; }
+.avatar-persistence-error { margin: 7px 0 0; color: #a33d2b; font-size: 11px; }
 .tile-composition { position: absolute; right: 9%; top: 28%; width: min(410px, 40vw); height: 360px; transform: rotate(-8deg); }
 .tile-composition .tile-face { position: absolute; width: 112px; height: 156px; flex-basis: 112px; border-radius: 8px; box-shadow: 0 20px 36px rgba(32, 54, 43, .14); }
 .tile-composition .tile-face strong { font-size: 58px; }
@@ -84,11 +100,17 @@ h1 em { color: var(--coral); font-weight: 500; }
   @keyframes deal-in { from { opacity: 0; translate: 0 18px; } to { opacity: 1; translate: 0 0; } }
 }
 
-.target-picker { display: flex; width: fit-content; gap: 4px; padding: 4px; margin-top: 24px; border: 1px solid #d6ddd1; border-radius: 4px; background: rgba(255, 255, 255, .55); }
-.mode-picker { margin-bottom: 20px; }
+.target-picker { display: flex; width: fit-content; gap: 4px; padding: 4px; margin-top: 8px; border: 1px solid #d6ddd1; border-radius: 4px; background: rgba(255, 255, 255, .55); }
+.mode-picker { margin-top: 0; }
 .target-option { min-width: 62px; padding: 9px 12px; border: 0; border-radius: 2px; color: #64736a; background: transparent; font-size: 12px; font-weight: 700; cursor: pointer; }
 .target-option.active { background: var(--felt); color: white; }
-.target-picker + .start-button { margin-top: 18px; }
+.welcome-settings + .start-button { margin-top: 18px; }
+
+@media (max-width: 380px) {
+  .welcome-mode-row { gap: 6px; }
+  .welcome-mode-row .target-option { min-width: 0; padding: 8px 6px; font-size: 11px; white-space: nowrap; }
+  .welcome-mode-row .mode-picker, .welcome-mode-row .avatar-selection { flex-shrink: 0; }
+}
 
 .game-page { display: grid; height: 100vh; height: 100dvh; min-height: 100vh; min-height: 100dvh; grid-template-rows: 56px min-content minmax(0, 1fr) min-content; padding: 0 clamp(16px, 4vw, 58px); color: var(--ink); background: #f2f4ed; }
 .game-header { display: flex; grid-row: 1; align-items: center; gap: 20px; width: 100%; max-width: 1180px; height: 56px; margin: 0 auto; border-bottom: 1px solid #dbe1d8; }

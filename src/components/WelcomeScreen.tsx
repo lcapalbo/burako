@@ -1,7 +1,11 @@
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import type { GameMode, Target } from '../game';
+import { PLAYER_AVATARS, type PlayerAvatar, type PlayerAvatarValue } from '../playerAvatars';
 import { RulesDialog } from './RulesDialog';
 import { TileFace } from './TileFace';
+
+const getPublicAssetPath = (path: string): string =>
+  `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`;
 
 const TARGET_OPTIONS = [
   { label: 'A 2000 pts', value: 2000 },
@@ -15,6 +19,9 @@ type WelcomeScreenProps = {
   onTargetChange: (target: Target) => void;
   mode: GameMode;
   onModeChange: (mode: GameMode) => void;
+  playerAvatar: PlayerAvatarValue;
+  onPlayerAvatarChange: (avatar: PlayerAvatar) => void;
+  avatarPersistenceError: string;
   onBegin: () => void;
   onOpenRules: () => void;
   rulesDialogRef: RefObject<HTMLDialogElement>;
@@ -25,10 +32,15 @@ export function WelcomeScreen({
   onTargetChange,
   mode,
   onModeChange,
+  playerAvatar,
+  onPlayerAvatarChange,
+  avatarPersistenceError,
   onBegin,
   onOpenRules,
   rulesDialogRef,
 }: WelcomeScreenProps) {
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+
   return (
     <main className="welcome" onContextMenu={(event) => event.preventDefault()}>
       <header className="topbar">
@@ -55,14 +67,55 @@ export function WelcomeScreen({
         <h1>Tu próximo<br /><em>burako</em> empieza acá.</h1>
         <p className="intro">Jugá contra la computadora o en parejas.</p>
         <p className="intro rules-invitation">Si sos nuevo, <button className="rules-inline-link" type="button" onClick={onOpenRules}>estas son las reglas</button>.</p>
-        <div className="target-picker mode-picker" role="group" aria-label="Modalidad de juego">
-          <button type="button" className={mode === 'individual' ? 'target-option active' : 'target-option'} aria-pressed={mode === 'individual'} onClick={() => onModeChange('individual')}>Individual</button>
-          <button type="button" className={mode === 'pairs' ? 'target-option active' : 'target-option'} aria-pressed={mode === 'pairs'} onClick={() => onModeChange('pairs')}>En parejas</button>
-        </div>
-        <div className="target-picker" role="group" aria-label="Objetivo de la partida">
-          {TARGET_OPTIONS.map(({ label, value }) => (
-            <button key={label} type="button" className={target === value ? 'target-option active' : 'target-option'} onClick={() => onTargetChange(value)}>{label}</button>
-          ))}
+        <div className="welcome-settings">
+          <div className="welcome-mode-row">
+            <div className="target-picker mode-picker" role="group" aria-label="Modalidad de juego">
+              <button type="button" className={mode === 'individual' ? 'target-option active' : 'target-option'} aria-pressed={mode === 'individual'} onClick={() => onModeChange('individual')}>Individual</button>
+              <button type="button" className={mode === 'pairs' ? 'target-option active' : 'target-option'} aria-pressed={mode === 'pairs'} onClick={() => onModeChange('pairs')}>En parejas</button>
+            </div>
+            <div className="avatar-selection avatar-menu-container">
+              <button
+                className="avatar-menu-trigger"
+                type="button"
+                aria-label="Elegir avatar"
+                aria-expanded={avatarPickerOpen}
+                aria-haspopup="menu"
+                onClick={() => setAvatarPickerOpen((open) => !open)}
+              >
+                <span className="avatar-preview" aria-hidden="true">
+                  <span className="avatar-background" />
+                  <img src={getPublicAssetPath(playerAvatar)} alt="" />
+                </span>
+                <span>Tu avatar</span>
+              </button>
+              {avatarPickerOpen && (
+                <div className="avatar-menu" role="menu" aria-label="Avatares disponibles">
+                  {PLAYER_AVATARS.map((avatar) => (
+                    <button
+                      key={avatar.src}
+                      className={`avatar-menu-option${playerAvatar === avatar.src ? ' is-active' : ''}`}
+                      type="button"
+                      role="menuitemradio"
+                      aria-label={avatar.label}
+                      aria-checked={playerAvatar === avatar.src}
+                      onClick={() => {
+                        onPlayerAvatarChange(avatar.src);
+                        setAvatarPickerOpen(false);
+                      }}
+                    >
+                      <img src={getPublicAssetPath(avatar.src)} alt="" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {avatarPersistenceError && <p className="avatar-persistence-error" role="status">{avatarPersistenceError}</p>}
+            </div>
+          </div>
+          <div className="target-picker" role="group" aria-label="Objetivo de la partida">
+            {TARGET_OPTIONS.map(({ label, value }) => (
+              <button key={label} type="button" className={target === value ? 'target-option active' : 'target-option'} onClick={() => onTargetChange(value)}>{label}</button>
+            ))}
+          </div>
         </div>
         <button className="start-button" type="button" onClick={onBegin}>Comenzar partida <span aria-hidden="true">→</span></button>
       </section>

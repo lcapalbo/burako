@@ -29,6 +29,11 @@ import { WelcomeScreen } from './components/WelcomeScreen';
 import { runComputerTurnSteps } from './computer';
 import { getAiProfileById, normalizeAiPlayers } from './aiProfiles';
 import {
+  DEFAULT_PLAYER_AVATAR,
+  isPlayerAvatar,
+  type PlayerAvatarValue,
+} from './playerAvatars';
+import {
   logGameDebug,
   logGameError,
   setGameDebugEnabled,
@@ -37,6 +42,7 @@ import {
 } from './diagnostics';
 
 const SAVE_KEY = 'burako-local-game-v1';
+const PLAYER_AVATAR_KEY = 'burako-player-avatar-v1';
 const DEBUG_GAMES_KEY = 'burako-debug-games-v1';
 const AI_THINKING_DELAY_MS = 500;
 const COMPUTER_MOVE_DELAY_MS = 700;
@@ -114,6 +120,15 @@ function loadSavedGame(): GameState | null {
     return { ...value.game, mode, players };
   } catch {
     return null;
+  }
+}
+
+function loadPlayerAvatar(): PlayerAvatarValue {
+  try {
+    const saved = window.localStorage.getItem(PLAYER_AVATAR_KEY);
+    return isPlayerAvatar(saved) ? saved : DEFAULT_PLAYER_AVATAR;
+  } catch {
+    return DEFAULT_PLAYER_AVATAR;
   }
 }
 
@@ -208,6 +223,8 @@ function getTileFlights(previous: GameState, next: GameState, firstId: number, r
 
 export default function App() {
   const [game, setGame] = useState<GameState | null>(loadSavedGame);
+  const [playerAvatar, setPlayerAvatar] = useState<PlayerAvatarValue>(loadPlayerAvatar);
+  const [avatarPersistenceError, setAvatarPersistenceError] = useState('');
   const [gameMode, setGameMode] = useState<GameMode>('individual');
   const [revealHandsForDebug, setRevealHandsForDebug] = useState(false);
   const [target, setTarget] = useState<Target>(2000);
@@ -415,6 +432,16 @@ export default function App() {
       setError('No se pudo guardar la partida en este dispositivo.', game, issue);
     }
   }, [game]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(PLAYER_AVATAR_KEY, playerAvatar);
+      setAvatarPersistenceError('');
+    } catch (issue) {
+      setAvatarPersistenceError('No se pudo guardar la selección del avatar en este dispositivo.');
+      console.error('No se pudo guardar la selección del avatar.', issue);
+    }
+  }, [playerAvatar]);
 
   useEffect(() => {
     if (!game || computerTurnInProgress || game.currentPlayer !== 0 || game.phase !== 'draw' || game.stock.length > 0) return;
@@ -794,6 +821,9 @@ export default function App() {
       onTargetChange={setTarget}
       mode={gameMode}
       onModeChange={setGameMode}
+      playerAvatar={playerAvatar}
+      onPlayerAvatarChange={setPlayerAvatar}
+      avatarPersistenceError={avatarPersistenceError}
       onBegin={begin}
       onOpenRules={openRules}
       rulesDialogRef={rulesDialogRef}
@@ -909,6 +939,7 @@ export default function App() {
 
       <GameTable
         game={game}
+        playerAvatar={playerAvatar}
         feltTableRef={feltTableRef}
         roundClosed={roundClosed}
         revealAllHands={revealAllHands}

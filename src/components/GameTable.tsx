@@ -14,6 +14,7 @@ import {
 } from '../game';
 import { TileFace } from './TileFace';
 import { getAiProfileById } from '../aiProfiles';
+import type { PlayerAvatarValue } from '../playerAvatars';
 
 export type MeldDensity = 'normal' | 'compact' | 'minimum';
 
@@ -22,6 +23,7 @@ const getPublicAssetPath = (path: string): string =>
 
 type GameTableProps = {
   game: GameState;
+  playerAvatar: PlayerAvatarValue;
   feltTableRef: RefObject<HTMLElement>;
   roundClosed: boolean;
   revealAllHands: boolean;
@@ -85,6 +87,7 @@ function previewMeldAddition(state: GameState, meldId: string, tileIds: string[]
 
 export function GameTable({
   game,
+  playerAvatar,
   feltTableRef,
   roundClosed,
   revealAllHands,
@@ -199,7 +202,7 @@ export function GameTable({
           onClick={onToggleAvatarNames}
         >
           <span className="avatar-background" aria-hidden="true" />
-          <img className="bottom-player-avatar" src={getPublicAssetPath('/avatars/player.svg')} alt="" aria-hidden="true" />
+          <img className="bottom-player-avatar" src={getPublicAssetPath(playerAvatar)} alt="" aria-hidden="true" />
           {showAvatarNames && <span className="avatar-tooltip">Vos</span>}
         </button>
         <div className="meld-area">
