@@ -101,11 +101,12 @@ h1 em { color: var(--coral); font-weight: 500; }
 .game-rules-link { text-decoration: none; }
 .top-player-bar { display: flex; grid-row: 2; align-items: center; width: 100%; max-width: 1180px; min-height: 0; margin: 0 auto; padding: 4px 0; }
 .top-player-avatar, .bottom-player-avatar { display: block; width: 38px; height: 38px; aspect-ratio: 1; }
-.top-player-avatar { color: #568aa1; }
-.bottom-player-avatar { color: var(--coral); }
+.avatar-background { position: absolute; z-index: 0; width: 35px; height: 35px; border-radius: 50%; background: #568aa1; }
+.top-player-avatar, .bottom-player-avatar, .side-player-avatar { position: relative; z-index: 1; }
+.table-avatar-bottom-player .avatar-background { background: var(--coral); }
 .table-avatar { position: absolute; z-index: 4; display: grid; width: 52px; height: 52px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; transition: transform .2s ease, filter .2s ease; }
 .table-avatar-top-player { top: -35px; right: 12px; }
-.pairs-table-layout .table-avatar-top-player .top-player-avatar { filter: hue-rotate(180deg) saturate(1.8) brightness(1.08); }
+.pairs-table-layout .table-avatar-top-player .avatar-background { background: var(--coral); }
 .table-avatar-bottom-player { bottom: -35px; left: 12px; }
 .table-avatar.is-turn { transform: scale(1.14); filter: drop-shadow(0 0 7px rgba(255, 228, 90, .85)); }
 .table-avatar::before { position: absolute; inset: 3px; border: 2px solid transparent; border-radius: 50%; content: ""; pointer-events: none; }

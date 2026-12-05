@@ -8,7 +8,6 @@
       <circle cx="400" cy="400" r="362" />
     </clipPath>
   </defs>
-  <circle cx="400" cy="400" r="365" fill="#568aa1" />
   <g clip-path="url(#clipCircle)">
     <g transform="scale(1)">
       <rect x="175" y="360" width="90" height="320" rx="22" fill="#A5AAB9" stroke="#fff"

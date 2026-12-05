@@ -20,7 +20,6 @@
       <circle cx="400" cy="400" r="362" />
     </clipPath>
   </defs>
-  <circle cx="400" cy="400" r="365" fill="#568aa1" />
   <g clip-path="url(#clipCircle)">
     <g transform="translate(400 400) scale(1) translate(-400 -400)">
       <g stroke="#2A3646" stroke-width="3" stroke-linecap="round">

@@ -135,6 +135,7 @@ export function GameTable({
           aria-expanded={showAvatarNames}
           onClick={onToggleAvatarNames}
         >
+          <span className="avatar-background" aria-hidden="true" />
           <img className="side-player-avatar" src={getPublicAssetPath(profile.avatar)} alt="" aria-hidden="true" />
           {showAvatarNames && <span className="avatar-tooltip">{player.name}</span>}
         </button>
@@ -186,6 +187,7 @@ export function GameTable({
           aria-expanded={showAvatarNames}
           onClick={onToggleAvatarNames}
         >
+          <span className="avatar-background" aria-hidden="true" />
           <img className="top-player-avatar" src={getPublicAssetPath(topProfile.avatar)} alt="" aria-hidden="true" />
           {showAvatarNames && <span className="avatar-tooltip">{topPlayer.name}</span>}
         </button>
@@ -196,6 +198,7 @@ export function GameTable({
           aria-expanded={showAvatarNames}
           onClick={onToggleAvatarNames}
         >
+          <span className="avatar-background" aria-hidden="true" />
           <img className="bottom-player-avatar" src={getPublicAssetPath('/avatars/player.svg')} alt="" aria-hidden="true" />
           {showAvatarNames && <span className="avatar-tooltip">Vos</span>}
         </button>

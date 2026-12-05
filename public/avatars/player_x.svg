@@ -4,7 +4,6 @@
       <circle cx="400" cy="400" r="362" />
     </clipPath>
   </defs>
-  <circle cx="400" cy="400" r="365" fill="#dc704e" />
   <g clip-path="url(#clipCircle)">
     <g transform="translate(400 400) scale(1.18) translate(-400 -400)">
       <path d="M 235 220 Q 235 110 400 105 Q 565 110 565 220 L 565 470 L 240 470 Z" fill="#14141E" />

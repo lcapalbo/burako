@@ -11,7 +11,6 @@
     </linearGradient>
     <clipPath id="clipCircle"><circle cx="400" cy="400" r="362"/></clipPath>
   </defs>
-  <circle cx="400" cy="400" r="365" fill="#568aa1"/>
   <g clip-path="url(#clipCircle)">
     <g transform="translate(-50 -50) scale(1.1)">
       <rect x="235" y="155" width="330" height="500" rx="18" fill="url(#panel)" stroke="#C9CEDA" stroke-width="5"/>
