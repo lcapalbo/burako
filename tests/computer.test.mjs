@@ -14,6 +14,130 @@ const computerState = ({ hand, melds = [], stock = [], discard = [], deadTaken =
   players[0] = { ...players[0], hand: opponentHand ?? players[0].hand, deadTaken: opponentDeadTaken };
   return { ...initial, players, melds, stock, discard, phase, currentPlayer: 1, deadPiles, restrictedDiscardTileId };
 };
+const dataYellowCanastaScenario = () => {
+  const number = (id, color, value) => tile(id, color, value);
+  const joker = (id) => tile(id, null, 0, 'joker');
+  const meld = (id, kind, team, tiles) => ({ id, kind, team, tiles });
+  const run = (id, team, color, values) => meld(
+    id,
+    'run',
+    team,
+    values.map((value, index) => number(`${id}-${index}`, color, value)),
+  );
+  const initial = computerState({
+    hand: [
+      number('yellow-3-1', 'yellow', 3),
+      number('yellow-4-1', 'yellow', 4),
+      number('green-12-0', 'green', 12),
+      number('blue-8-1', 'blue', 8),
+      number('yellow-11-0', 'yellow', 11),
+      number('green-3-1', 'green', 3),
+      number('blue-4-1', 'blue', 4),
+      number('green-11-0', 'green', 11),
+      number('green-4-1', 'green', 4),
+      number('blue-9-0', 'blue', 9),
+      number('yellow-6-1', 'yellow', 6),
+    ],
+    stock: [number('yellow-12-0', 'yellow', 12), number('yellow-5-0', 'yellow', 5)],
+    discard: [
+      number('green-1-0', 'green', 1),
+      number('green-7-0', 'green', 7),
+      number('yellow-4-0', 'yellow', 4),
+    ],
+    deadTaken: true,
+    deadPiles: [[
+      number('yellow-10-0', 'yellow', 10),
+      number('blue-3-1', 'blue', 3),
+      number('blue-7-1', 'blue', 7),
+      number('blue-2-0', 'blue', 2),
+      number('yellow-1-0', 'yellow', 1),
+      number('yellow-10-1', 'yellow', 10),
+      number('yellow-11-1', 'yellow', 11),
+      number('red-12-1', 'red', 12),
+      number('yellow-13-0', 'yellow', 13),
+      number('yellow-5-1', 'yellow', 5),
+      number('green-5-0', 'green', 5),
+    ], []],
+    phase: 'draw',
+    mode: 'pairs',
+  });
+  const players = initial.players.map((player) => {
+    if (player.id === 0) return {
+      ...player,
+      name: 'Vos',
+      hand: [number('yellow-3-0', 'yellow', 3), number('red-7-0', 'red', 7)],
+      deadTaken: false,
+    };
+    if (player.id === 1) return {
+      ...player,
+      name: 'Data',
+      aiProfileId: 'data',
+      indirectDead: true,
+      playedAfterDead: false,
+    };
+    if (player.id === 2) return {
+      ...player,
+      name: 'Computadora',
+      aiProfileId: 'computer',
+      hand: [number('yellow-12-1', 'yellow', 12), number('red-12-0', 'red', 12)],
+      deadTaken: false,
+    };
+    return {
+      ...player,
+      name: 'Robot',
+      aiProfileId: 'robot',
+      hand: [number('red-13-1', 'red', 13), number('yellow-9-1', 'yellow', 9), number('red-11-0', 'red', 11)],
+      deadTaken: false,
+    };
+  });
+  return {
+    ...initial,
+    players,
+    melds: [
+      meld('meld-1-0', 'run', 0, [
+        number('blue-1-0', 'blue', 1), joker('joker-b'), number('blue-3-0', 'blue', 3),
+        number('blue-4-0', 'blue', 4), number('blue-5-0', 'blue', 5), number('blue-6-0', 'blue', 6),
+      ]),
+      meld('meld-1-1', 'leg', 0, [
+        number('yellow-13-1', 'yellow', 13), number('red-13-0', 'red', 13), number('green-13-1', 'green', 13),
+      ]),
+      meld('meld-1-2', 'run', 0, [
+        number('red-1-1', 'red', 1), joker('joker-a'), number('red-3-0', 'red', 3),
+        number('red-4-1', 'red', 4), number('red-5-1', 'red', 5),
+      ]),
+      meld('meld-1-3', 'leg', 1, [
+        number('green-6-0', 'green', 6), number('red-6-0', 'red', 6), number('blue-6-1', 'blue', 6),
+      ]),
+      meld('meld-1-4', 'run', 1, [
+        number('red-4-0', 'red', 4), number('red-5-0', 'red', 5), number('yellow-2-1', 'yellow', 2),
+        number('red-7-1', 'red', 7),
+      ]),
+      meld('meld-1-5', 'run', 1, [
+        number('green-11-1', 'green', 11), number('green-2-0', 'green', 2), number('green-13-0', 'green', 13),
+      ]),
+      meld('meld-1-6', 'run', 1, [
+        number('yellow-2-0', 'yellow', 2), number('blue-10-0', 'blue', 10), number('blue-11-1', 'blue', 11),
+        number('blue-12-1', 'blue', 12), number('blue-13-1', 'blue', 13),
+      ]),
+      meld('meld-1-7', 'leg', 0, [
+        number('yellow-8-1', 'yellow', 8), number('green-8-1', 'green', 8), number('green-8-0', 'green', 8),
+      ]),
+      run('meld-1-8', 0, 'blue', [9, 10, 11]),
+      meld('meld-1-9', 'run', 1, [
+        number('red-2-0', 'red', 2), number('blue-13-0', 'blue', 13), number('blue-1-1', 'blue', 1),
+      ]),
+      meld('meld-1-10', 'leg', 0, [
+        number('green-9-0', 'green', 9), number('green-9-1', 'green', 9), number('red-9-1', 'red', 9),
+      ]),
+      run('meld-1-11', 1, 'yellow', [7, 8, 9]),
+    ],
+    phase: 'draw',
+    currentPlayer: 1,
+    roundStarter: 2,
+    turnNumber: 15,
+    mode: 'pairs',
+  };
+};
 const exhaustiveBestMeld = (hand) => {
   let best = null;
   let bestValue = 0;
@@ -1132,6 +1256,97 @@ describe('turnos de la computadora', () => {
     assert.equal(smallRunResult.melds.find((meld) => meld.id === canasta.id).tiles.length, 7);
     assert.equal(smallRunResult.melds.find((meld) => meld.id === smallRun.id).tiles.length, 6);
     assert.ok(smallRunResult.melds.find((meld) => meld.id === smallRun.id).tiles.some((item) => item.id === eight.id));
+  });
+
+  it('tras robar del pozo, Data reserva las fichas necesarias para completar escalera en canasta pura', () => {
+    const state = dataYellowCanastaScenario();
+    const dataProfile = AI_PROFILES.find((profile) => profile.id === 'data');
+    const steps = runComputerTurnSteps(state, dataProfile.preferences, () => 0.99);
+    const next = steps.at(-1);
+    const yellowRun = next.melds.find((meld) => meld.id === 'meld-1-11');
+    const sixLeg = next.melds.find((meld) => meld.id === 'meld-1-3');
+
+    assert.equal(steps[0].players[1].hand.at(-1).id, 'yellow-5-0');
+    assert.equal(yellowRun.tiles.length, 7);
+    assert.equal(isCleanMeld(yellowRun), true);
+    assert.deepEqual(
+      yellowRun.tiles.map((item) => item.value).sort((a, b) => a - b),
+      [3, 4, 5, 6, 7, 8, 9],
+    );
+    assert.equal(sixLeg.tiles.some((item) => item.id === 'yellow-6-1'), false);
+  });
+
+  it('tras robar del pozo, Data acerca la escalera a canasta aunque aún no pueda completarla', () => {
+    const sixLeg = {
+      id: 'canasta-plan-fallback-six-leg',
+      kind: 'leg',
+      tiles: ['blue', 'green', 'red'].map((color) => tile(`canasta-plan-six-${color}`, color, 6)),
+      team: 1,
+    };
+    const yellowRun = {
+      id: 'canasta-plan-fallback-yellow-run',
+      kind: 'run',
+      tiles: [7, 8, 9].map((value) => tile(`canasta-plan-yellow-${value}`, 'yellow', value)),
+      team: 1,
+    };
+    const six = tile('canasta-plan-fallback-yellow-six', 'yellow', 6);
+    const dataProfile = AI_PROFILES.find((profile) => profile.id === 'data');
+    const next = runComputerTurn(computerState({
+      hand: [
+        six,
+        tile('canasta-plan-fallback-yellow-four', 'yellow', 4),
+        tile('canasta-plan-fallback-unmatched-blue', 'blue', 1),
+        tile('canasta-plan-fallback-unmatched-green', 'green', 12),
+      ],
+      melds: [sixLeg, yellowRun],
+      stock: [tile('canasta-plan-fallback-yellow-five', 'yellow', 5)],
+      phase: 'draw',
+      mode: 'pairs',
+    }), dataProfile.preferences, () => 0.99);
+
+    const extendedRun = next.melds.find((meld) => meld.id === yellowRun.id);
+    assert.deepEqual(
+      extendedRun.tiles.map((item) => item.value).sort((a, b) => a - b),
+      [4, 5, 6, 7, 8, 9],
+    );
+    assert.equal(next.melds.find((meld) => meld.id === sixLeg.id).tiles.some((item) => item.id === six.id), false);
+    assert.equal(next.players[1].hand.length, 1);
+  });
+
+  it('extiende la escalera si esa jugada permite cerrar descartando la última ficha', () => {
+    const canasta = {
+      id: 'canasta-plan-closing-existing-canasta',
+      kind: 'run',
+      tiles: [1, 2, 3, 4, 5, 6, 7].map((value) =>
+        tile(`canasta-plan-closing-canasta-${value}`, 'red', value)),
+      team: 1,
+    };
+    const sixLeg = {
+      id: 'canasta-plan-closing-six-leg',
+      kind: 'leg',
+      tiles: ['blue', 'green', 'red'].map((color) => tile(`canasta-plan-closing-six-${color}`, color, 6)),
+      team: 1,
+    };
+    const yellowRun = {
+      id: 'canasta-plan-closing-yellow-run',
+      kind: 'run',
+      tiles: [7, 8, 9].map((value) => tile(`canasta-plan-closing-yellow-${value}`, 'yellow', value)),
+      team: 1,
+    };
+    const six = tile('canasta-plan-closing-yellow-six', 'yellow', 6);
+    const lastTile = tile('canasta-plan-closing-blue-one', 'blue', 1);
+    const next = runComputerTurn(computerState({
+      hand: [six, lastTile],
+      melds: [canasta, sixLeg, yellowRun],
+      deadTaken: true,
+      phase: 'play',
+      mode: 'pairs',
+    }));
+
+    assert.equal(next.phase, 'round-over');
+    assert.ok(next.melds.find((meld) => meld.id === yellowRun.id).tiles.some((item) => item.id === six.id));
+    assert.equal(next.melds.find((meld) => meld.id === sixLeg.id).tiles.some((item) => item.id === six.id), false);
+    assert.ok(next.discard.some((item) => item.id === lastTile.id));
   });
 
   it('permite agrandar una canasta para purificarla', () => {

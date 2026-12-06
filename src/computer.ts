@@ -31,6 +31,34 @@ const MIN_DISCARD_MELD_ADVANTAGE = 5;
 const DISCARD_JOKER_VALUE = 50;
 const DISCARD_WILD_TWO_VALUE = 20;
 const MIN_DISCARD_WILD_GAIN = 12;
+const MAX_MELD_EXTENSION_PLAN_SEARCH_NODES = 512;
+
+type MeldExtensionPlan = {
+  meldId: string;
+  kind: Meld['kind'];
+  tileIds: string[];
+  targetSize: number;
+  isCanasta: boolean;
+  isClean: boolean;
+  closesRound: boolean;
+};
+
+type MeldPlanSearchBudget = {
+  remaining: number;
+};
+
+function isBetterMeldExtensionPlan(
+  candidate: MeldExtensionPlan,
+  current: MeldExtensionPlan | null,
+): boolean {
+  if (!current) return true;
+  if (candidate.closesRound !== current.closesRound) return candidate.closesRound;
+  if (candidate.isCanasta !== current.isCanasta) return candidate.isCanasta;
+  if (candidate.isCanasta && candidate.isClean !== current.isClean) return candidate.isClean;
+  if (candidate.targetSize !== current.targetSize) return candidate.targetSize > current.targetSize;
+  if (candidate.kind !== current.kind) return candidate.kind === 'run';
+  return candidate.tileIds.length < current.tileIds.length;
+}
 
 function canStillFormMeld(selected: Tile[], candidate: Tile): boolean {
   let legValue: number | null = null;
@@ -789,6 +817,90 @@ function canKeepPairsRunWithWild(state: GameState, candidate: GameState, meldId:
     || (wildcardIndex > 0 && wildcardIndex < meld.tiles.length - 1);
 }
 
+function findBestMeldExtensionPlan(
+  state: GameState,
+  playerId: number,
+  melds: Meld[],
+  hand: Tile[],
+  budget: MeldPlanSearchBudget,
+  requireRoundClose: boolean,
+): MeldExtensionPlan | null {
+  let bestPlan: MeldExtensionPlan | null = null;
+  const orderedMelds = [...melds]
+    .filter((meld) => meld.tiles.length >= 3 && meld.tiles.length < 7)
+    .sort((a, b) =>
+      Number(isCleanMeld(b)) - Number(isCleanMeld(a))
+      || b.tiles.length - a.tiles.length
+      || Number(b.kind === 'run') - Number(a.kind === 'run'));
+
+  for (const meld of orderedMelds) {
+    if (budget.remaining <= 0) break;
+    const visited = new Set<string>();
+    let bestPlanForMeld: MeldExtensionPlan | null = null;
+    const search = (current: GameState, addedTileIds: string[]): void => {
+      if (budget.remaining <= 0) return;
+      budget.remaining -= 1;
+
+      const currentMeld = current.melds.find((candidateMeld) => candidateMeld.id === meld.id);
+      if (!currentMeld) return;
+      const closesRound = addedTileIds.length > 0
+        && (current.phase === 'round-over'
+          || current.phase === 'match-over'
+          || (current.players[playerId].hand.length <= 1 && meldActionClosesRound(current, playerId)));
+      if (addedTileIds.length > 0 && (!requireRoundClose || closesRound)) {
+        const plan = {
+          meldId: meld.id,
+          kind: meld.kind,
+          tileIds: addedTileIds,
+          targetSize: currentMeld.tiles.length,
+          isCanasta: isCanasta(currentMeld),
+          isClean: isCleanMeld(currentMeld),
+          closesRound,
+        };
+        if (isBetterMeldExtensionPlan(plan, bestPlanForMeld)) bestPlanForMeld = plan;
+      }
+      if (closesRound || isCanasta(currentMeld)) return;
+
+      const visitKey = currentMeld.tiles.map((tile) => tile.id).join(',');
+      if (visited.has(visitKey)) return;
+      visited.add(visitKey);
+
+      for (const tile of hand) {
+        if (addedTileIds.includes(tile.id) || isActionWild(meld, tile)) continue;
+        if (!current.players[playerId].hand.some((handTile) => handTile.id === tile.id)) continue;
+        if (!mayExtendMeld(currentMeld, tile)) continue;
+        if (getMeldKind([...currentMeld.tiles, tile]) !== currentMeld.kind) continue;
+
+        const candidate = tryRuleAction(() => addToMeld(current, playerId, meld.id, [tile.id]));
+        if (
+          !candidate
+          || leavesOnlyRestrictedTile(candidate, playerId)
+          || !canKeepPairsRunWithWild(current, candidate, meld.id)
+        ) continue;
+
+        search(candidate, [...addedTileIds, tile.id]);
+        if (
+          bestPlanForMeld?.isCanasta
+          && bestPlanForMeld.isClean
+          && (!requireRoundClose || bestPlanForMeld.closesRound)
+        ) return;
+        if (budget.remaining <= 0) return;
+      }
+    };
+
+    search(state, []);
+    const plan = bestPlanForMeld;
+    if (!plan) continue;
+    const nextBestPlan: MeldExtensionPlan = bestPlan === null || isBetterMeldExtensionPlan(plan, bestPlan)
+      ? plan
+      : bestPlan;
+    bestPlan = nextBestPlan;
+    if (nextBestPlan.isCanasta && nextBestPlan.isClean && (!requireRoundClose || nextBestPlan.closesRound)) break;
+  }
+
+  return bestPlan;
+}
+
 function canRelocateRunWildcard(meld: Meld, tile: Tile, candidateMeld: Meld | undefined): boolean {
   if (isNaturalRunTwo(meld, tile)) return true;
   if (
@@ -1013,6 +1125,8 @@ export function runComputerTurnSteps(
   }
 
   let retainedForManipulation: Set<string> | null = null;
+  let plannedMeldExtension: MeldExtensionPlan | null = null;
+  const meldExtensionPlanBudget = { remaining: MAX_MELD_EXTENSION_PLAN_SEARCH_NODES };
   while (next.phase === 'play' && next.currentPlayer === playerId) {
     const currentHand = next.players[playerId].hand;
     const ownMelds = next.melds.filter((meld) => meld.team === team);
@@ -1048,10 +1162,14 @@ export function runComputerTurnSteps(
       meldsToTry: Meld[],
       isPreferredExtension: (meld: Meld, tile: Tile, candidate: GameState) => boolean = () => true,
       allowPenalizedCanastaWilds = true,
+      preferredTileIds?: ReadonlySet<string>,
     ): boolean => {
-      const extensionHand = retainedForManipulation
+      const availableExtensionHand = retainedForManipulation
         ? currentHand.filter((tile) => !retainedForManipulation?.has(tile.id))
         : currentHand;
+      const extensionHand = preferredTileIds
+        ? availableExtensionHand.filter((tile) => preferredTileIds.has(tile.id))
+        : availableExtensionHand;
       const canSupportMeld = (meld: Meld) => extensionHand.some((tile) =>
         canSupportCanastaWithWild(next, meld, tile, playerId)
         && mayExtendMeld(meld, tile)
@@ -1161,6 +1279,39 @@ export function runComputerTurnSteps(
       canPurifyCanastaByExtending(meld, candidate, meld.id)
       || canHelpPurifyRunCanasta(meld, tile);
     if (extendMelds(canastaMelds, isPreferredCanastaExtension, false)) continue;
+
+    if (prioritizeDeadTakingWilds || (hasGuaranteedDeadTakingSequence && !hasGuaranteedRoundClosingSequence)) {
+      plannedMeldExtension = null;
+    } else {
+      if (!plannedMeldExtension && meldExtensionPlanBudget.remaining > 0) {
+        plannedMeldExtension = findBestMeldExtensionPlan(
+          next,
+          playerId,
+          nonCanastaMelds,
+          currentHand,
+          meldExtensionPlanBudget,
+          hasGuaranteedRoundClosingSequence,
+        );
+      }
+      if (plannedMeldExtension) {
+        const plannedMeld = nonCanastaMelds.find((meld) => meld.id === plannedMeldExtension?.meldId);
+        const plannedTileId = plannedMeldExtension.tileIds[0];
+        const didExtend = plannedMeld && plannedTileId
+          ? extendMelds(
+            [plannedMeld],
+            () => true,
+            true,
+            new Set([plannedTileId]),
+          )
+          : false;
+        if (didExtend) {
+          plannedMeldExtension.tileIds.shift();
+          if (plannedMeldExtension.tileIds.length === 0) plannedMeldExtension = null;
+          continue;
+        }
+        plannedMeldExtension = null;
+      }
+    }
 
     if (prioritizeDeadTakingWilds) {
       if (extendMelds(ownMelds, (meld, tile, candidate) =>
