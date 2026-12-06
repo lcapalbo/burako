@@ -1208,12 +1208,16 @@ export function runComputerTurnSteps(
           if (!mayExtendMeld(meld, tile)) continue;
           if (getMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
           const candidate = tryRuleAction(() => addToMeld(next, playerId, meld.id, [tile.id]));
+          if (!candidate || leavesOnlyRestrictedTile(candidate, playerId)) continue;
+
+          const meldIsCanasta = isCanasta(meld);
+          const actionIsWild = isActionWild(meld, tile);
+          const candidateMeld = candidate.melds.find((candidateMeld) => candidateMeld.id === meld.id);
+          const candidateMeldIsCanasta = Boolean(candidateMeld && isCanasta(candidateMeld));
           if (
-            candidate
-            && isActionWild(meld, tile)
-            && !isCanasta(meld)
-            && candidate.melds.some((candidateMeld) =>
-              candidateMeld.id === meld.id && isCanasta(candidateMeld))
+            actionIsWild
+            && !meldIsCanasta
+            && candidateMeldIsCanasta
           ) {
             next = candidate;
             steps.push(next);
@@ -1221,47 +1225,53 @@ export function runComputerTurnSteps(
             logGameDebug('computer:step-applied', { action: 'agregar-a-juego', state: summarizeGameState(next) });
             return true;
           }
+          let preferredExtension: boolean | undefined;
+          const isPreferred = () => preferredExtension ??= isPreferredExtension(meld, tile, candidate);
+          let canSupportWithWild: boolean | undefined;
+          const supportsCanastaWithWild = () => canSupportWithWild ??= canSupportCanastaWithWild(next, meld, tile, playerId);
+          let canTakeDeadAfterCandidate: boolean | undefined;
+          const canTakeDeadAfterThisMeld = () => canTakeDeadAfterCandidate
+            ??= canTakeDeadAfterMeldSequence(next, candidate, playerId);
+          let closesRound: boolean | undefined;
+          const closesRoundAfterThisMeld = () => closesRound ??= meldActionClosesRound(candidate, playerId);
+          let takesDead: boolean | undefined;
+          const takesDeadAfterThisMeld = () => takesDead ??= wildActionTakesDead(next, candidate, playerId);
+
           if (
-            !candidate
-            || leavesOnlyRestrictedTile(candidate, playerId)
-            || (!allowPenalizedCanastaWilds
-              && prioritizeDeadTakingWilds
-              && isCanasta(meld)
-              && isActionWild(meld, tile)
-              && !isPreferredExtension(meld, tile, candidate))
-            || (isCanasta(meld)
-              && !isPreferredExtension(meld, tile, candidate)
-              && !(hasGuaranteedDeadTakingSequence
-                && canTakeDeadAfterMeldSequence(next, candidate, playerId)))
-            || (!canRelocateRunWildcard(
-              meld,
-              tile,
-              candidate.melds.find((candidateMeld) => candidateMeld.id === meld.id),
-            )
-              && !canSupportCanastaWithWild(next, meld, tile, playerId)
-              && !canKeepPairsRunWithWild(next, candidate, meld.id))
-            || (isActionWild(meld, tile)
-              && !canSupportCanastaWithWild(next, meld, tile, playerId)
-              && hasGuaranteedRoundClosingSequence
-              && !isCanasta(meld)
-              && !meldActionClosesRound(candidate, playerId)
-              && !wildActionTakesDead(next, candidate, playerId)
-              && !canTakeDeadAfterMeldSequence(next, candidate, playerId)
-              && !candidate.melds.some((candidateMeld) =>
-                candidateMeld.id === meld.id
-                && !isCanasta(meld)
-                && isCanasta(candidateMeld)))
-            || (isActionWild(meld, tile)
-              && !canSupportCanastaWithWild(next, meld, tile, playerId)
-              && !meldActionClosesRound(candidate, playerId)
-              && !wildActionTakesDead(next, candidate, playerId)
-              && !canTakeDeadAfterMeldSequence(next, candidate, playerId)
-              && !candidate.melds.some((candidateMeld) =>
-                candidateMeld.id === meld.id
-                && !isCanasta(meld)
-                && isCanasta(candidateMeld))
-              && !(hasGuaranteedRoundClosingSequence
-                && canCloseAfterMeldSequence(candidate, playerId)))
+            !allowPenalizedCanastaWilds
+            && prioritizeDeadTakingWilds
+            && meldIsCanasta
+            && actionIsWild
+            && !isPreferred()
+          ) continue;
+          if (
+            meldIsCanasta
+            && !isPreferred()
+            && !(hasGuaranteedDeadTakingSequence && canTakeDeadAfterThisMeld())
+          ) continue;
+          if (
+            !canRelocateRunWildcard(meld, tile, candidateMeld)
+            && !supportsCanastaWithWild()
+            && !canKeepPairsRunWithWild(next, candidate, meld.id)
+          ) continue;
+          if (
+            actionIsWild
+            && !supportsCanastaWithWild()
+            && hasGuaranteedRoundClosingSequence
+            && !meldIsCanasta
+            && !closesRoundAfterThisMeld()
+            && !takesDeadAfterThisMeld()
+            && !canTakeDeadAfterThisMeld()
+            && !candidateMeldIsCanasta
+          ) continue;
+          if (
+            actionIsWild
+            && !supportsCanastaWithWild()
+            && !closesRoundAfterThisMeld()
+            && !takesDeadAfterThisMeld()
+            && !canTakeDeadAfterThisMeld()
+            && !candidateMeldIsCanasta
+            && !(hasGuaranteedRoundClosingSequence && canCloseAfterMeldSequence(candidate, playerId))
           ) continue;
           next = candidate;
           steps.push(next);
