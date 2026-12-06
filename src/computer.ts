@@ -209,29 +209,50 @@ function canMeldHandCompletely(hand: Tile[], requireCanasta = false): boolean {
 }
 
 function canFormCanastaFromHand(hand: Tile[]): boolean {
+  const naturalCountByValue = new Map<number, number>();
+  const naturalValuesByColor = new Map<Exclude<Tile['color'], null>, Set<number>>();
+  let jokerCount = 0;
+  let wildTwoCount = 0;
+  let uncoloredTwoCount = 0;
+  for (const tile of hand) {
+    if (tile.kind === 'joker') {
+      jokerCount += 1;
+      continue;
+    }
+    if (tile.value === 2) {
+      wildTwoCount += 1;
+      if (tile.color === null) uncoloredTwoCount += 1;
+    }
+    if (tile.color === null) continue;
+    naturalCountByValue.set(tile.value, (naturalCountByValue.get(tile.value) ?? 0) + 1);
+    let values = naturalValuesByColor.get(tile.color);
+    if (!values) {
+      values = new Set();
+      naturalValuesByColor.set(tile.color, values);
+    }
+    values.add(tile.value);
+  }
+
   for (let value = 1; value <= 13; value += 1) {
-    const naturalCount = hand.filter((tile) =>
-      tile.kind === 'number' && tile.value === value && tile.color !== null).length;
-    const wildCount = hand.filter((tile) =>
-      tile.kind === 'joker'
-      || (tile.kind === 'number' && tile.value === 2 && (value !== 2 || tile.color === null))).length;
+    const naturalCount = naturalCountByValue.get(value) ?? 0;
+    const wildCount = jokerCount + (value === 2 ? uncoloredTwoCount : wildTwoCount);
     if (naturalCount >= 7 || (naturalCount >= 6 && wildCount > 0)) return true;
   }
 
   for (const color of COLORS) {
+    const naturalValues = naturalValuesByColor.get(color);
     for (let start = 0; start <= RUN_SEQUENCE_VALUES.length - 7; start += 1) {
       const positions = RUN_SEQUENCE_VALUES.slice(start, start + 7);
       let missing = 0;
       for (const value of positions) {
-        if (!hand.some((tile) => tile.kind === 'number' && tile.color === color && tile.value === value)) {
+        if (!naturalValues?.has(value)) {
           missing += 1;
         }
       }
       if (missing > 1) continue;
 
-      const naturalTwoCount = Number(positions.includes(2)
-        && hand.some((tile) => tile.kind === 'number' && tile.color === color && tile.value === 2));
-      const wildCount = hand.filter((tile) => isWild(tile)).length - naturalTwoCount;
+      const naturalTwoCount = Number(positions.includes(2) && naturalValues?.has(2) === true);
+      const wildCount = jokerCount + wildTwoCount - naturalTwoCount;
       if (missing === 0 || wildCount > 0) return true;
     }
   }
@@ -326,6 +347,8 @@ export function chooseDiscard(
   const discardPile = options.discardPile ?? [];
   const opponentHasTakenDead = opponentPlayers.some((player) => player.deadTaken);
   const opponentNearCut = isOpponentNearCut(opponentMelds, opponentPlayers);
+  const opponentHasCanasta = preferences.avoidOpponentMeldExtensions
+    && opponentMelds.some(isCanasta);
   const score = (tile: Tile) => {
     const sameValue = hand.filter((other) => other.id !== tile.id && other.kind === 'number' && other.value === tile.value).length;
     const sameRun = tile.kind === 'number'
@@ -339,7 +362,7 @@ export function chooseDiscard(
     const helpsOpponentCanasta = preferences.avoidOpponentCanastaDiscards
       && opponentMelds.some((meld) => canCompleteCanastaFromDiscardPile(meld, discardPileAfterTile));
     const extendsOpponentMeld = preferences.avoidOpponentMeldExtensions
-      && !opponentMelds.some(isCanasta)
+      && !opponentHasCanasta
       && opponentMelds.some((meld) => [5, 6].some((targetSize) =>
         canExtendOpponentMeldToSize(meld, discardPileAfterTile, targetSize)));
     const tilePointsScore = opponentNearCut ? -tilePoints(tile) : opponentHasTakenDead ? 0 : tilePoints(tile);
@@ -348,7 +371,11 @@ export function chooseDiscard(
       + (helpsOpponentCanasta || extendsOpponentMeld ? 1000 : 0);
   };
   const candidates = hand.filter((tile) => tile.id !== excludedTileId);
-  const discard = [...candidates].sort((a, b) => score(a) - score(b))[0];
+  const discard = candidates.length === 1
+    ? candidates[0]
+    : candidates
+      .map((tile) => ({ tile, score: score(tile) }))
+      .sort((a, b) => a.score - b.score)[0]?.tile;
   if (!discard) throw new GameRuleError('No hay una ficha legal para descartar.');
   return discard;
 }
@@ -941,25 +968,32 @@ function getAllowedComputerMeld(
 ): GameState | null {
   const candidate = tryRuleAction(() => layMeld(state, playerId, tiles.map((tile) => tile.id)));
   if (!candidate || leavesOnlyRestrictedTile(candidate, playerId)) return null;
+  const closesByPhase = candidate.phase === 'round-over' || candidate.phase === 'match-over';
+  let takesDead: boolean | undefined;
+  const takesDeadAfterMeld = () => takesDead ??= wildActionTakesDead(state, candidate, playerId);
+  let canTakeDead: boolean | undefined;
+  const canTakeDeadAfterMeld = () => canTakeDead ??= canTakeDeadAfterMeldSequence(state, candidate, playerId);
+  let closesRound: boolean | undefined;
+  const closesRoundAfterMeld = () => closesRound ??= canCloseAfterMeldSequence(candidate, playerId);
+  let meldClosesRound: boolean | undefined;
+  const closesRoundByDiscard = () => meldClosesRound ??= meldActionClosesRound(candidate, playerId);
   if (
     hasGuaranteedDeadTakingSequence
-    && candidate.phase !== 'round-over'
-    && candidate.phase !== 'match-over'
-    && !wildActionTakesDead(state, candidate, playerId)
-    && !canTakeDeadAfterMeldSequence(state, candidate, playerId)
+    && !closesByPhase
+    && !takesDeadAfterMeld()
+    && !canTakeDeadAfterMeld()
   ) return null;
   if (
     hasGuaranteedRoundClosingSequence
-    && candidate.phase !== 'round-over'
-    && candidate.phase !== 'match-over'
-    && !canCloseAfterMeldSequence(candidate, playerId)
+    && !closesByPhase
+    && !closesRoundAfterMeld()
   ) return null;
   if (
     tiles.some(isWild)
-    && !meldActionClosesRound(candidate, playerId)
-    && !wildActionTakesDead(state, candidate, playerId)
-    && !canTakeDeadAfterMeldSequence(state, candidate, playerId)
-    && !canCloseAfterMeldSequence(candidate, playerId)
+    && !closesRoundByDiscard()
+    && !takesDeadAfterMeld()
+    && !canTakeDeadAfterMeld()
+    && !closesRoundAfterMeld()
     && !canLayPairsRunWithWild(state, candidate)
   ) return null;
   return candidate;
@@ -1170,15 +1204,53 @@ export function runComputerTurnSteps(
       const extensionHand = preferredTileIds
         ? availableExtensionHand.filter((tile) => preferredTileIds.has(tile.id))
         : availableExtensionHand;
-      const canSupportMeld = (meld: Meld) => extensionHand.some((tile) =>
-        canSupportCanastaWithWild(next, meld, tile, playerId)
-        && mayExtendMeld(meld, tile)
-        && getMeldKind([...meld.tiles, tile]) === meld.kind);
+      const meldSupportCache = new Map<Meld, boolean>();
+      const meldPenaltyCache = new Map<Meld, number>();
+      const tileSupportCache = new Map<Meld, Map<Tile, boolean>>();
+      const tilePenaltyCache = new Map<Meld, Map<Tile, number>>();
+      const supportsCanastaWithWild = (meld: Meld, tile: Tile) => {
+        let supportByTile = tileSupportCache.get(meld);
+        if (!supportByTile) {
+          supportByTile = new Map();
+          tileSupportCache.set(meld, supportByTile);
+        }
+        const cached = supportByTile.get(tile);
+        if (cached !== undefined) return cached;
+        const supports = canSupportCanastaWithWild(next, meld, tile, playerId);
+        supportByTile.set(tile, supports);
+        return supports;
+      };
+      const getTilePenalty = (meld: Meld, tile: Tile) => {
+        let penaltyByTile = tilePenaltyCache.get(meld);
+        if (!penaltyByTile) {
+          penaltyByTile = new Map();
+          tilePenaltyCache.set(meld, penaltyByTile);
+        }
+        const cached = penaltyByTile.get(tile);
+        if (cached !== undefined) return cached;
+        const penalty = getWildExtensionPenalty(meld, tile);
+        penaltyByTile.set(tile, penalty);
+        return penalty;
+      };
+      const canSupportMeld = (meld: Meld) => {
+        const cached = meldSupportCache.get(meld);
+        if (cached !== undefined) return cached;
+        const supports = extensionHand.some((tile) =>
+          supportsCanastaWithWild(meld, tile)
+          && mayExtendMeld(meld, tile)
+          && getMeldKind([...meld.tiles, tile]) === meld.kind);
+        meldSupportCache.set(meld, supports);
+        return supports;
+      };
       const getMeldPenalty = (meld: Meld) => {
+        const cached = meldPenaltyCache.get(meld);
+        if (cached !== undefined) return cached;
         const penalties = extensionHand
           .filter((tile) => mayExtendMeld(meld, tile) && getMeldKind([...meld.tiles, tile]) === meld.kind)
-          .map((tile) => getWildExtensionPenalty(meld, tile));
-        return penalties.length ? Math.min(...penalties) : Number.POSITIVE_INFINITY;
+          .map((tile) => getTilePenalty(meld, tile));
+        const penalty = penalties.length ? Math.min(...penalties) : Number.POSITIVE_INFINITY;
+        meldPenaltyCache.set(meld, penalty);
+        return penalty;
       };
       const sortedMelds = prioritizeDeadTakingWilds
         ? [...meldsToTry].sort((a, b) => {
@@ -1200,9 +1272,9 @@ export function runComputerTurnSteps(
 
       for (const meld of orderedMelds) {
         const meldHand = canSupportMeld(meld)
-          ? [...extensionHand].sort((a, b) => Number(canSupportCanastaWithWild(next, meld, b, playerId)) - Number(canSupportCanastaWithWild(next, meld, a, playerId)))
+          ? [...extensionHand].sort((a, b) => Number(supportsCanastaWithWild(meld, b)) - Number(supportsCanastaWithWild(meld, a)))
           : prioritizeDeadTakingWilds
-            ? [...extensionHand].sort((a, b) => getWildExtensionPenalty(meld, a) - getWildExtensionPenalty(meld, b))
+            ? [...extensionHand].sort((a, b) => getTilePenalty(meld, a) - getTilePenalty(meld, b))
             : extensionHand;
         for (const tile of meldHand) {
           if (!mayExtendMeld(meld, tile)) continue;
