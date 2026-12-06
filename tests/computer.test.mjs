@@ -1259,6 +1259,34 @@ describe('turnos de la computadora', () => {
     assert.ok(newLeg);
   });
 
+  it('no levanta un pozo que parece rentable, si aun no tiene canasta', () => {
+    const state = computerState({
+      hand: [
+        tile('multivac-empty-profitable-red-seven', 'red', 7),
+        tile('multivac-empty-profitable-blue-seven', 'blue', 7),
+        tile('multivac-empty-profitable-green-seven', 'green', 7),
+        tile('multivac-empty-profitable-yellow-four', 'yellow', 4),
+        tile('multivac-empty-profitable-red-one', 'red', 1),
+      ],
+      melds: [],
+      discard: [tile('multivac-empty-profitable-discard-green-thirteen', 'green', 13)],
+    });
+    const multivacState = {
+      ...state,
+      players: state.players.map((player) => player.id === 1
+        ? { ...player, aiProfileId: 'multivac' }
+        : player),
+    };
+
+    const steps = runComputerTurnSteps(
+      multivacState,
+      AI_PROFILES.find((profile) => profile.id === 'multivac').preferences,
+    );
+    
+    assert.equal(steps[0].phase, 'round-over');
+    assert.equal(steps[0].discard.length, 1);
+  });
+
   it('no levanta un pozo cuyos puntos sin usar superan lo que suma el juego habilitado', () => {
     const existingCanasta = {
       id: 'multivac-empty-unprofitable-existing-canasta',
