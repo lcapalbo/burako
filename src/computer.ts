@@ -30,6 +30,7 @@ const MAX_DISCARD_PLAN_ANCHORS = 24;
 const MAX_LARGE_HAND_MELD_SEARCH_NODES = 500;
 const MAX_RETAINED_MELD_SEARCH_NODES = 100;
 const MAX_LARGE_HAND_COMPLETION_SEARCH_NODES = 500;
+const LARGE_HAND_MELD_THRESHOLD = 18;
 const MELD_VALUE_PER_TILE = 10;
 const MELD_WILD_TILE_PENALTY = 12;
 const UNUSED_DISCARD_TILE_PENALTY = 4;
@@ -67,6 +68,18 @@ function consumeMeldSearchNode(budget?: MeldPlanSearchBudget): boolean {
   if (budget.remaining <= 0) return false;
   budget.remaining -= 1;
   return true;
+}
+
+function isNaturalMeld(tiles: Tile[]): boolean {
+  return !tiles.some(isWild);
+}
+
+function getCentralRunMeld(tiles: Tile[]): Tile[] {
+  if (tiles.length < 5 || tiles.length > 6 || getMeldKind(tiles) !== 'run') return tiles;
+  const ordered = [...tiles].sort((a, b) => a.value - b.value);
+  const centralLength = tiles.length - 2;
+  const start = Math.floor((ordered.length - centralLength) / 2);
+  return ordered.slice(start, start + centralLength);
 }
 
 type DiscardMeldCandidate = {
@@ -1583,6 +1596,16 @@ export function runComputerTurnSteps(
         : sortedMelds;
 
       for (const meld of orderedMelds) {
+        const preserveCleanCanastas = preferences.manipulateOpponentOnSinglePlay
+          && next.mode === 'individual';
+        if (
+          preserveCleanCanastas
+          && meld.kind === 'run'
+          && meld.tiles.length === 4
+          && isCleanMeld(meld)
+          && !hasGuaranteedDeadTakingSequence
+          && !hasGuaranteedRoundClosingSequence
+        ) continue;
         const meldHand = canSupportMeld(meld)
           ? [...extensionHand].sort((a, b) => Number(supportsCanastaWithWild(meld, b)) - Number(supportsCanastaWithWild(meld, a)))
           : prioritizeDeadTakingWilds
@@ -1598,6 +1621,17 @@ export function runComputerTurnSteps(
           const actionIsWild = isActionWild(meld, tile);
           const candidateMeld = candidate.melds.find((candidateMeld) => candidateMeld.id === meld.id);
           const candidateMeldIsCanasta = Boolean(candidateMeld && isCanasta(candidateMeld));
+          const candidateMeldIsCleanCanasta = Boolean(
+            candidateMeld
+            && candidateMeldIsCanasta
+            && isCleanMeld(candidateMeld),
+          );
+          if (preserveCleanCanastas && meldIsCanasta && isCleanMeld(meld) && actionIsWild) continue;
+          if (preserveCleanCanastas && actionIsWild && candidateMeldIsCanasta && !candidateMeldIsCleanCanasta) {
+            const takesDead = canTakeDeadAfterMeldSequence(next, candidate, playerId);
+            const closesRound = meldActionClosesRound(candidate, playerId);
+            if (!takesDead && !closesRound) continue;
+          }
           if (
             actionIsWild
             && !meldIsCanasta
@@ -1721,11 +1755,37 @@ export function runComputerTurnSteps(
       hasGuaranteedDeadTakingSequence,
       hasGuaranteedRoundClosingSequence,
     ) !== null;
+    const naturalCanasta = findBestMeld(
+      currentHand,
+      (tiles) => tiles.length >= 7
+        && isNaturalMeld(tiles)
+        && isAllowedMeld(tiles),
+      preferences,
+      currentHand.length > 14 ? { remaining: MAX_LARGE_HAND_MELD_SEARCH_NODES } : undefined,
+    );
+    if (naturalCanasta) {
+      const candidate = tryRuleAction(() => layMeld(
+        next,
+        playerId,
+        naturalCanasta.map((tile) => tile.id),
+      ));
+      if (candidate) {
+        next = candidate;
+        steps.push(next);
+        logGameDebug('computer:meld-decision', {
+          action: 'bajar-canasta-limpia-del-atril',
+          tileIds: naturalCanasta.map((tile) => tile.id),
+        });
+        logGameDebug('computer:step-applied', { action: 'bajar-canasta-limpia-del-atril', state: summarizeGameState(next) });
+        continue;
+      }
+    }
     if (
       !hasGuaranteedMeldSequence
       && retainedForManipulation === null
       && next.mode === 'individual'
       && preferences.manipulateOpponentOnSinglePlay
+      && currentHand.length < LARGE_HAND_MELD_THRESHOLD
     ) {
       const retained = findMeldToRetain(
         currentHand,
@@ -1745,6 +1805,39 @@ export function runComputerTurnSteps(
     const availableHand = retainedForManipulation
       ? currentHand.filter((tile) => !retainedForManipulation?.has(tile.id))
       : currentHand;
+    const naturalMeld = availableHand.length >= LARGE_HAND_MELD_THRESHOLD
+      ? findBestMeld(
+        preferences.manipulateOpponentOnSinglePlay
+          ? [...availableHand].sort((a, b) =>
+            (a.color ?? '').localeCompare(b.color ?? '') || a.value - b.value)
+          : availableHand,
+        (tiles) => isNaturalMeld(tiles) && isAllowedMeld(tiles),
+        preferences,
+        {
+          remaining: preferences.manipulateOpponentOnSinglePlay
+            ? MAX_LARGE_HAND_MELD_SEARCH_NODES * 10
+            : MAX_LARGE_HAND_MELD_SEARCH_NODES,
+        },
+      )
+      : null;
+    const naturalMeldToLay = naturalMeld ? getCentralRunMeld(naturalMeld) : null;
+    if (naturalMeldToLay && isAllowedMeld(naturalMeldToLay)) {
+      const candidate = tryRuleAction(() => layMeld(
+        next,
+        playerId,
+        naturalMeldToLay.map((tile) => tile.id),
+      ));
+      if (candidate) {
+        next = candidate;
+        steps.push(next);
+        logGameDebug('computer:meld-decision', {
+          action: 'bajar-juego-natural-por-atril-grande',
+          tileIds: naturalMeldToLay.map((tile) => tile.id),
+        });
+        logGameDebug('computer:step-applied', { action: 'bajar-juego-natural-por-atril-grande', state: summarizeGameState(next) });
+        continue;
+      }
+    }
     const best = findBestMeld(
       availableHand,
       isAllowedMeld,

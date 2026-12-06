@@ -827,7 +827,23 @@ describe('turnos de la computadora', () => {
 
     assert.equal(discard.length, 19);
     assert.equal(steps[0].discard.length, 0);
-    assert.equal(steps[0].players[1].hand.length, hand.length + discard.length);
+    assert.ok(steps.some((step) => step.melds.some((meld) =>
+      meld.team === 1
+      && meld.tiles.length >= 7
+      && meld.tiles.every((item) => item.kind === 'number' && item.value !== 2))));
+    const yellowCanasta = steps.at(-1).melds.find((meld) =>
+      meld.team === 1
+      && meld.kind === 'run'
+      && meld.tiles.length >= 7
+      && meld.tiles.every((item) => item.color === 'yellow'));
+    assert.ok(yellowCanasta);
+    assert.equal(yellowCanasta.tiles.some((item) => item.kind === 'joker' || item.value === 2), false);
+    const greenMeld = steps.at(-1).melds.find((meld) =>
+      meld.team === 1
+      && meld.kind === 'run'
+      && meld.tiles.some((item) => item.color === 'green'));
+    assert.deepEqual(greenMeld?.tiles.map((item) => item.value).sort((a, b) => a - b), [5, 6, 7, 8]);
+    assert.ok(steps.at(-1).players[1].hand.length < hand.length + discard.length);
   });
 
   it('levanta una ficha natural que limpia una canasta potencial y conserva el comodín en la mano', () => {
@@ -867,6 +883,30 @@ describe('turnos de la computadora', () => {
 
     assert.equal(steps[0].discard.length, 0);
     assert.ok(steps[0].players[1].hand.some((item) => item.id === joker.id));
+  });
+
+  it('baja un juego natural cuando el atril crece demasiado', () => {
+    const hand = [
+      ...[4, 5, 6, 7, 8].map((value) => tile(`large-hand-green-${value}`, 'green', value)),
+      ...Array.from({ length: 14 }, (_, index) =>
+        tile(`large-hand-unrelated-${index}`, ['red', 'blue', 'yellow'][index % 3], (index % 13) + 1)),
+    ];
+    const state = computerState({
+      hand,
+      stock: [tile('large-hand-stock', 'red', 10)],
+      deadTaken: true,
+    });
+
+    const steps = runComputerTurnSteps(state, { ...DEFAULT_AI_PREFERENCES, layMeldProbability: 0 });
+
+    assert.ok(steps.some((step) => step.melds.some((meld) =>
+      meld.tiles.length >= 3
+      && meld.tiles.every((item) => item.kind === 'number' && item.color === 'green'))));
+    assert.ok(steps.some((step) => step.melds.some((meld) =>
+      meld.kind === 'run' && meld.tiles.length === 3
+      && meld.tiles.some((item) => item.value === 5)
+      && meld.tiles.some((item) => item.value === 7))));
+    assert.ok(steps.at(-1).players[1].hand.length < hand.length);
   });
 
   it('suma combinaciones disjuntas al evaluar la utilidad de un pozo largo', () => {
