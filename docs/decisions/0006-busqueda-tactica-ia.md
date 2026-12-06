@@ -1,0 +1,21 @@
+# 0006: Búsqueda táctica acotada para la IA
+
+- Estado: Aceptada
+- Fecha: 2026-12-06
+
+## Contexto
+
+Las heurísticas voraces pueden consumir una ficha en una jugada local y perder una secuencia mejor: completar o acercarse a una canasta, aprovechar varias fichas de un pozo o conservar comodines para otros juegos. La evaluación exhaustiva de todas las combinaciones tampoco es adecuada para manos grandes ni para pozos largos.
+
+## Decisión
+
+Complementar las heurísticas de `src/computer.ts` con búsquedas tácticas deterministas y acotadas por presupuesto de estados. Usarlas en decisiones de alto valor —por ejemplo, planear extensiones, evaluar combinaciones del pozo y reconocer cierres— y preservar la heurística existente como alternativa cuando no se encuentra un plan dentro del presupuesto.
+
+Las reglas de legalidad siguen perteneciendo al motor del juego. Los resultados intermedios y cachés se limitan a la decisión y al estado que los originaron; no se comparten globalmente entre turnos o estados distintos. Las preferencias de los perfiles influyen en las elecciones estratégicas normales, pero no deben bloquear una jugada táctica necesaria para completar una canasta, tomar el muerto o cerrar legalmente.
+
+## Consecuencias
+
+- Los límites de búsqueda mantienen predecible el costo de cálculo y deben cubrirse con escenarios representativos de manos y pozos grandes.
+- Las regresiones deben verificar tanto la jugada elegida como los casos donde la búsqueda no encuentra una mejora y se conserva el comportamiento de respaldo.
+- Las búsquedas pueden priorizar canastas limpias, juegos naturales, combinaciones disjuntas y la utilidad neta de las fichas; no alteran las reglas funcionales documentadas en [`../../reglas-burako.md`](../../reglas-burako.md).
+- Las optimizaciones mediante memoización deben respetar el alcance de validez de cada resultado y no introducir estado global obsoleto.
