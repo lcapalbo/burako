@@ -1166,6 +1166,140 @@ describe('turnos de la computadora', () => {
     assert.equal(steps[1].melds[0].tiles.length, 7);
   });
 
+  it('levanta el pozo con montón agotado si permite completar una canasta con fichas retenidas', () => {
+    const greenRun = {
+      id: 'multivac-empty-stock-green-run',
+      kind: 'run',
+      tiles: [5, 6, 7, 8].map((value) => tile(`multivac-empty-stock-green-${value}`, 'green', value)),
+      team: 1,
+    };
+    const greenFour = tile('multivac-empty-stock-green-four', 'green', 4);
+    const greenNine = tile('multivac-empty-stock-green-nine', 'green', 9);
+    const joker = tile('multivac-empty-stock-joker', null, 0, 'joker');
+    const multivacProfile = AI_PROFILES.find((profile) => profile.id === 'multivac');
+    const state = computerState({
+      hand: [
+        joker,
+        tile('multivac-empty-stock-yellow-three', 'yellow', 3),
+        tile('multivac-empty-stock-red-three', 'red', 3),
+        tile('multivac-empty-stock-blue-seven-a', 'blue', 7),
+        tile('multivac-empty-stock-blue-seven-b', 'blue', 7),
+        greenNine,
+        greenFour,
+        tile('multivac-empty-stock-yellow-four', 'yellow', 4),
+        tile('multivac-empty-stock-green-two', 'green', 2),
+        tile('multivac-empty-stock-red-one', 'red', 1),
+      ],
+      melds: [greenRun],
+      discard: [
+        tile('multivac-empty-stock-discard-blue-twelve', 'blue', 12),
+        tile('multivac-empty-stock-discard-red-thirteen', 'red', 13),
+        tile('multivac-empty-stock-discard-yellow-nine', 'yellow', 9),
+        tile('multivac-empty-stock-discard-yellow-twelve', 'yellow', 12),
+      ],
+    });
+    const multivacState = {
+      ...state,
+      players: state.players.map((player) => player.id === 1
+        ? { ...player, aiProfileId: 'multivac' }
+        : player),
+    };
+
+    const steps = runComputerTurnSteps(multivacState, multivacProfile.preferences, () => 0.99);
+    const next = steps.at(-1);
+    const completedRun = next.melds.find((meld) => meld.id === greenRun.id);
+    const newMeld = next.melds.find((meld) =>
+      meld.id !== greenRun.id
+      && meld.tiles.some((meldTile) => meldTile.id === 'multivac-empty-stock-green-two'));
+
+    assert.equal(steps[0].discard.length, 0);
+    assert.equal(isCanasta(completedRun), true);
+    assert.ok([greenFour, greenNine, joker].every((played) =>
+      completedRun.tiles.some((meldTile) => meldTile.id === played.id)));
+    assert.ok(newMeld);
+    assert.equal(completedRun.tiles.some((meldTile) => meldTile.id === 'multivac-empty-stock-green-two'), false);
+  });
+
+  it('levanta un pozo rentable para bajar un juego aunque no complete otra canasta', () => {
+    const existingCanasta = {
+      id: 'multivac-empty-profitable-existing-canasta',
+      kind: 'leg',
+      tiles: Array.from({ length: 7 }, (_, index) =>
+        tile(`multivac-empty-profitable-canasta-${index}`, ['red', 'blue', 'green', 'yellow'][index % 4], 13)),
+      team: 1,
+    };
+    const state = computerState({
+      hand: [
+        tile('multivac-empty-profitable-red-seven', 'red', 7),
+        tile('multivac-empty-profitable-blue-seven', 'blue', 7),
+        tile('multivac-empty-profitable-green-seven', 'green', 7),
+        tile('multivac-empty-profitable-yellow-four', 'yellow', 4),
+        tile('multivac-empty-profitable-red-one', 'red', 1),
+      ],
+      melds: [existingCanasta],
+      discard: [tile('multivac-empty-profitable-discard-green-thirteen', 'green', 13)],
+    });
+    const multivacState = {
+      ...state,
+      players: state.players.map((player) => player.id === 1
+        ? { ...player, aiProfileId: 'multivac' }
+        : player),
+    };
+
+    const steps = runComputerTurnSteps(
+      multivacState,
+      AI_PROFILES.find((profile) => profile.id === 'multivac').preferences,
+    );
+    const newLeg = steps.flatMap((step) => step.melds).find((meld) =>
+      meld.id !== existingCanasta.id
+      && ['multivac-empty-profitable-red-seven', 'multivac-empty-profitable-blue-seven', 'multivac-empty-profitable-green-seven']
+        .every((id) => meld.tiles.some((meldTile) => meldTile.id === id)));
+
+    assert.equal(steps[0].discard.length, 0);
+    assert.ok(newLeg);
+  });
+
+  it('no levanta un pozo cuyos puntos sin usar superan lo que suma el juego habilitado', () => {
+    const existingCanasta = {
+      id: 'multivac-empty-unprofitable-existing-canasta',
+      kind: 'leg',
+      tiles: Array.from({ length: 7 }, (_, index) =>
+        tile(`multivac-empty-unprofitable-canasta-${index}`, ['red', 'blue', 'green', 'yellow'][index % 4], 13)),
+      team: 1,
+    };
+    const state = computerState({
+      hand: [
+        tile('multivac-empty-unprofitable-red-seven', 'red', 7),
+        tile('multivac-empty-unprofitable-blue-seven', 'blue', 7),
+        tile('multivac-empty-unprofitable-green-seven', 'green', 7),
+        tile('multivac-empty-unprofitable-yellow-four', 'yellow', 4),
+        tile('multivac-empty-unprofitable-red-one', 'red', 1),
+      ],
+      melds: [existingCanasta],
+      discard: [
+        tile('multivac-empty-unprofitable-discard-red-thirteen', 'red', 13),
+        tile('multivac-empty-unprofitable-discard-blue-twelve', 'blue', 12),
+        tile('multivac-empty-unprofitable-discard-yellow-eleven', 'yellow', 11),
+        tile('multivac-empty-unprofitable-discard-green-ten', 'green', 10),
+      ],
+    });
+    const multivacState = {
+      ...state,
+      players: state.players.map((player) => player.id === 1
+        ? { ...player, aiProfileId: 'multivac' }
+        : player),
+    };
+
+    const steps = runComputerTurnSteps(
+      multivacState,
+      AI_PROFILES.find((profile) => profile.id === 'multivac').preferences,
+    );
+
+    assert.equal(steps.length, 1);
+    assert.equal(steps[0].phase, 'round-over');
+    assert.equal(steps[0].discard.length, 4);
+  });
+
   it('completa una canasta propia antes de bajar aparte el juego formado con el pozo', () => {
     const threeLeg = {
       id: 'multivac-existing-three-leg',
