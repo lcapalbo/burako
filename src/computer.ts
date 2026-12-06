@@ -23,14 +23,29 @@ import { DEFAULT_AI_PREFERENCES, type AiPreferences } from './aiProfiles.js';
 const MAX_DISCARD_TILES_TO_EVALUATE = 20;
 const MAX_MELD_CANDIDATE_SIZE = 4;
 const RUN_SEQUENCE_VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1];
+const MAX_DISCARD_MELD_SIZE = RUN_SEQUENCE_VALUES.length;
+const MAX_DISCARD_EVALUATION_NODES = 1200;
+const MAX_DISCARD_BASELINE_EVALUATION_NODES = MAX_DISCARD_EVALUATION_NODES / 3;
+const MAX_DISCARD_PLAN_ANCHORS = 24;
+const MAX_LARGE_HAND_MELD_SEARCH_NODES = 500;
+const MAX_RETAINED_MELD_SEARCH_NODES = 100;
+const MAX_LARGE_HAND_COMPLETION_SEARCH_NODES = 500;
 const MELD_VALUE_PER_TILE = 10;
 const MELD_WILD_TILE_PENALTY = 12;
 const UNUSED_DISCARD_TILE_PENALTY = 4;
 const MIN_DISCARD_MELD_VALUE = 15;
 const MIN_DISCARD_MELD_ADVANTAGE = 5;
+const MIN_DISCARD_PLAN_ADVANTAGE = 20;
+const DISCARD_TILE_PICKUP_COST = 6;
+const RELEASED_JOKER_VALUE = 50;
 const DISCARD_JOKER_VALUE = 50;
 const DISCARD_WILD_TWO_VALUE = 20;
 const MIN_DISCARD_WILD_GAIN = 12;
+const UNSUPPORTED_DISCARD_TILE_PENALTY = 10;
+const WEAKLY_SUPPORTED_DISCARD_TILE_PENALTY = 6;
+const SUPPORTED_DISCARD_TILE_PENALTY = 3;
+const UNUSED_DISCARD_JOKER_VALUE = 18;
+const UNUSED_DISCARD_TWO_VALUE = 8;
 const MAX_MELD_EXTENSION_PLAN_SEARCH_NODES = 512;
 
 type MeldExtensionPlan = {
@@ -45,6 +60,21 @@ type MeldExtensionPlan = {
 
 type MeldPlanSearchBudget = {
   remaining: number;
+};
+
+function consumeMeldSearchNode(budget?: MeldPlanSearchBudget): boolean {
+  if (!budget) return true;
+  if (budget.remaining <= 0) return false;
+  budget.remaining -= 1;
+  return true;
+}
+
+type DiscardMeldCandidate = {
+  mask: bigint;
+  tileIds: string[];
+  value: number;
+  usesDiscard: boolean;
+  usesHand: boolean;
 };
 
 function isBetterMeldExtensionPlan(
@@ -129,7 +159,11 @@ function canStillFormMeld(selected: Tile[], candidate: Tile): boolean {
   return legIsPossible || runIsPossible;
 }
 
-function canMeldHandCompletely(hand: Tile[], requireCanasta = false): boolean {
+function canMeldHandCompletely(
+  hand: Tile[],
+  requireCanasta = false,
+  budget?: MeldPlanSearchBudget,
+): boolean {
   if (requireCanasta && !canFormCanastaFromHand(hand)) return false;
 
   const tileMasks = hand.map((_, index) => 1n << BigInt(index));
@@ -138,6 +172,7 @@ function canMeldHandCompletely(hand: Tile[], requireCanasta = false): boolean {
   for (let first = 0; first < hand.length - 2; first += 1) {
     for (let second = first + 1; second < hand.length - 1; second += 1) {
       for (let third = second + 1; third < hand.length; third += 1) {
+        if (!consumeMeldSearchNode(budget)) return false;
         const tiles = [hand[first], hand[second], hand[third]];
         if (!canStillFormMeld(tiles.slice(0, 2), tiles[2])) continue;
         const kind = getMeldKind(tiles);
@@ -156,6 +191,7 @@ function canMeldHandCompletely(hand: Tile[], requireCanasta = false): boolean {
   const results = new Map<string, boolean>();
   const canMeldRemaining = (remainingMask: bigint, hasCanasta: boolean): boolean => {
     if (remainingMask === 0n) return !requireCanasta || hasCanasta;
+    if (!consumeMeldSearchNode(budget)) return false;
     const key = `${hasCanasta ? 1 : 0}|${remainingMask}`;
     const cached = results.get(key);
     if (cached !== undefined) return cached;
@@ -172,6 +208,7 @@ function canMeldHandCompletely(hand: Tile[], requireCanasta = false): boolean {
 
     const selected = [hand[anchorIndex]];
     const search = (start: number, selectedMask: bigint): boolean => {
+      if (!consumeMeldSearchNode(budget)) return false;
       if (selected.length >= 3) {
         let kind: ReturnType<typeof getMeldKind>;
         if (meldKinds.has(selectedMask)) {
@@ -263,11 +300,13 @@ export function findBestMeld(
   hand: Tile[],
   isAllowed: (tiles: Tile[]) => boolean = () => true,
   preferences: AiPreferences = DEFAULT_AI_PREFERENCES,
+  budget?: MeldPlanSearchBudget,
 ): Tile[] | null {
   let best: Tile[] | null = null;
   let bestValue = 0;
   const selected: Tile[] = [];
   const search = (start: number) => {
+    if (!consumeMeldSearchNode(budget)) return;
     if (selected.length >= 3) {
       const kind = getMeldKind(selected);
       if (kind && isAllowed(selected)) {
@@ -298,6 +337,7 @@ function findMeldToRetain(
   isValidMeld: (tiles: Tile[]) => boolean,
   isAllowedToLay: (tiles: Tile[]) => boolean,
   preferences: AiPreferences,
+  budget?: MeldPlanSearchBudget,
 ): Tile[] | null {
   let best: Tile[] | null = null;
   let bestValue = 0;
@@ -305,7 +345,12 @@ function findMeldToRetain(
   const search = (start: number) => {
     if (selected.length >= 5 && getMeldKind(selected) && isValidMeld(selected)) {
       const retainedIds = new Set(selected.map((tile) => tile.id));
-      const otherMeld = findBestMeld(hand.filter((tile) => !retainedIds.has(tile.id)), isAllowedToLay, preferences);
+      const otherMeld = findBestMeld(
+        hand.filter((tile) => !retainedIds.has(tile.id)),
+        isAllowedToLay,
+        preferences,
+        budget,
+      );
       if (otherMeld) {
         const kind = getMeldKind(selected);
         const preferenceBonus = preferences.preferredMeldKind === 'none' || kind === preferences.preferredMeldKind
@@ -319,8 +364,10 @@ function findMeldToRetain(
       }
     }
     for (let index = start; index < hand.length; index += 1) {
+      if (budget && budget.remaining <= 0) return;
       if (!canStillFormMeld(selected, hand[index])) continue;
       selected.push(hand[index]);
+      if (budget) budget.remaining -= 1;
       search(index + 1);
       selected.pop();
     }
@@ -436,6 +483,242 @@ function findBestMeldPlan(
   };
   search(0);
   return best;
+}
+
+function getDiscardMeldValue(
+  tiles: Tile[],
+  kind: Meld['kind'],
+  preferences: AiPreferences,
+): number {
+  const value = getMeldValue(tiles, preferences, kind);
+  if (tiles.length < 7 || !isCleanMeld({ id: 'discard-evaluation', kind, tiles, team: 0 })) return value;
+  return value + 100;
+}
+
+function collectDiscardMeldCandidates(
+  tiles: Tile[],
+  discardTileIds: Set<string>,
+  handTileIds: Set<string>,
+  preferences: AiPreferences,
+  maxNodes: number,
+): DiscardMeldCandidate[] {
+  const tileIndexes = new Map(tiles.map((tile, index) => [tile.id, index]));
+  const candidates = new Map<string, DiscardMeldCandidate>();
+  const nodesPerRunCategory = Math.ceil(maxNodes * 0.7 / COLORS.length);
+  const nodesPerLegCategory = Math.ceil(maxNodes * 0.3 / 13);
+  let totalNodes = 0;
+
+  const searchCategory = (categoryTiles: Tile[], maxCategoryNodes: number) => {
+    let categoryNodes = 0;
+    const selected: Tile[] = [];
+    const search = (start: number): void => {
+      if (categoryNodes >= maxCategoryNodes || totalNodes >= maxNodes) return;
+      categoryNodes += 1;
+      totalNodes += 1;
+
+      if (selected.length >= 3) {
+        const kind = getMeldKind(selected);
+        if (kind) {
+          let mask = 0n;
+          for (const tile of selected) {
+            const index = tileIndexes.get(tile.id);
+            if (index !== undefined) mask |= 1n << BigInt(index);
+          }
+          const usesDiscard = selected.some((tile) => discardTileIds.has(tile.id));
+          candidates.set(mask.toString(), {
+            mask,
+            tileIds: selected.map((tile) => tile.id),
+            value: getDiscardMeldValue(selected, kind, preferences),
+            usesDiscard,
+            usesHand: selected.some((tile) => handTileIds.has(tile.id)),
+          });
+        }
+      }
+
+      if (selected.length >= MAX_DISCARD_MELD_SIZE) return;
+      for (let index = start; index < categoryTiles.length; index += 1) {
+        if (categoryNodes >= maxCategoryNodes || totalNodes >= maxNodes) return;
+        const tile = categoryTiles[index];
+        if (!canStillFormMeld(selected, tile)) continue;
+        selected.push(tile);
+        search(index + 1);
+        selected.pop();
+      }
+    };
+
+    search(0);
+  };
+
+  const orderTiles = (categoryTiles: Tile[]) => categoryTiles.sort((a, b) =>
+    Number(a.kind === 'joker') - Number(b.kind === 'joker')
+    || a.value - b.value
+    || a.id.localeCompare(b.id));
+
+  for (const color of COLORS) {
+    searchCategory(orderTiles(tiles.filter((tile) =>
+      isWild(tile) || tile.color === color)), nodesPerRunCategory);
+  }
+  for (let value = 1; value <= 13; value += 1) {
+    searchCategory(orderTiles(tiles.filter((tile) =>
+      tile.kind === 'joker' || tile.value === 2 || tile.value === value)), nodesPerLegCategory);
+  }
+
+  return [...candidates.values()];
+}
+
+function compareDiscardMeldCandidates(a: DiscardMeldCandidate, b: DiscardMeldCandidate): number {
+  return b.value - a.value
+    || b.tileIds.length - a.tileIds.length
+    || Number(b.usesDiscard) - Number(a.usesDiscard);
+}
+
+function getUnusedDiscardCost(
+  discard: Tile[],
+  availableTiles: Tile[],
+  usedTileIds: Set<string>,
+): number {
+  const remainingTiles = availableTiles.filter((tile) => !usedTileIds.has(tile.id));
+  let cost = 0;
+
+  for (const tile of discard) {
+    if (usedTileIds.has(tile.id)) continue;
+    if (isWild(tile)) {
+      cost -= tile.kind === 'joker' ? UNUSED_DISCARD_JOKER_VALUE : UNUSED_DISCARD_TWO_VALUE;
+      continue;
+    }
+
+    let compatiblePartners = 0;
+    for (const other of remainingTiles) {
+      if (other.id === tile.id || !canStillFormMeld([tile], other)) continue;
+      compatiblePartners += 1;
+      if (compatiblePartners >= 2) break;
+    }
+    cost += compatiblePartners >= 2
+      ? SUPPORTED_DISCARD_TILE_PENALTY
+      : compatiblePartners === 1
+        ? WEAKLY_SUPPORTED_DISCARD_TILE_PENALTY
+        : UNSUPPORTED_DISCARD_TILE_PENALTY;
+  }
+
+  return cost;
+}
+
+function hasCleanCanasta(
+  tiles: Tile[],
+  requiredDiscardTileIds: Set<string> = new Set(),
+  requiredHandTileIds: Set<string> = new Set(),
+): boolean {
+  const naturalTiles = tiles.filter((tile) =>
+    tile.kind === 'number' && tile.value !== 2 && tile.color !== null);
+  const byValue = new Map<number, Tile[]>();
+  for (const tile of naturalTiles) {
+    const sameValue = byValue.get(tile.value) ?? [];
+    sameValue.push(tile);
+    byValue.set(tile.value, sameValue);
+  }
+  for (const sameValue of byValue.values()) {
+    if (sameValue.length >= 7
+      && sameValue.some((tile) => requiredDiscardTileIds.has(tile.id))
+      && sameValue.some((tile) => requiredHandTileIds.has(tile.id))) return true;
+  }
+
+  for (const color of COLORS) {
+    for (let start = 0; start <= RUN_SEQUENCE_VALUES.length - 7; start += 1) {
+      const positions = RUN_SEQUENCE_VALUES.slice(start, start + 7);
+      const selected: Tile[] = [];
+      const selectedIds = new Set<string>();
+      const search = (position: number): boolean => {
+        if (position === positions.length) {
+          return selected.some((tile) => requiredDiscardTileIds.has(tile.id))
+            && selected.some((tile) => requiredHandTileIds.has(tile.id));
+        }
+        for (const tile of naturalTiles) {
+          if (tile.color !== color || tile.value !== positions[position] || selectedIds.has(tile.id)) continue;
+          selected.push(tile);
+          selectedIds.add(tile.id);
+          if (search(position + 1)) return true;
+          selected.pop();
+          selectedIds.delete(tile.id);
+        }
+        return false;
+      };
+      if (search(0)) return true;
+    }
+  }
+  return false;
+}
+
+function getBestDiscardMeldPlanValue(
+  candidates: DiscardMeldCandidate[],
+  availableTiles: Tile[],
+  discard: Tile[],
+  requireDiscardTile: boolean,
+): number {
+  const orderedCandidates = [...candidates].sort(compareDiscardMeldCandidates);
+  const anchors = requireDiscardTile
+    ? orderedCandidates.filter((candidate) => candidate.usesDiscard && candidate.usesHand)
+      .slice(0, MAX_DISCARD_PLAN_ANCHORS)
+    : [null];
+  let bestValue = Number.NEGATIVE_INFINITY;
+
+  for (const anchor of anchors) {
+    let usedMask = anchor?.mask ?? 0n;
+    let value = anchor?.value ?? 0;
+    const usedTileIds = new Set(anchor?.tileIds ?? []);
+
+    for (const candidate of orderedCandidates) {
+      if (candidate.value <= 0 || (candidate.mask & usedMask) !== 0n) continue;
+      usedMask |= candidate.mask;
+      value += candidate.value;
+      for (const tileId of candidate.tileIds) usedTileIds.add(tileId);
+    }
+
+    if (requireDiscardTile) {
+      value -= getUnusedDiscardCost(discard, availableTiles, usedTileIds);
+    }
+    bestValue = Math.max(bestValue, value);
+  }
+
+  return bestValue;
+}
+
+function evaluateDiscardPile(
+  hand: Tile[],
+  discardTiles: Tile[],
+  allDiscardTiles: Tile[],
+  preferences: AiPreferences,
+): number {
+  const discardTileIds = new Set(discardTiles.map((tile) => tile.id));
+  const handTileIds = new Set(hand.map((tile) => tile.id));
+  const liftedTiles = [...hand, ...discardTiles];
+  const liftedCandidates = collectDiscardMeldCandidates(
+    liftedTiles,
+    discardTileIds,
+    handTileIds,
+    preferences,
+    MAX_DISCARD_EVALUATION_NODES - MAX_DISCARD_BASELINE_EVALUATION_NODES,
+  );
+  const handCandidates = collectDiscardMeldCandidates(
+    hand,
+    new Set(),
+    handTileIds,
+    preferences,
+    MAX_DISCARD_BASELINE_EVALUATION_NODES,
+  );
+  const liftedValue = getBestDiscardMeldPlanValue(
+    liftedCandidates,
+    liftedTiles,
+    allDiscardTiles,
+    true,
+  );
+  const handValue = getBestDiscardMeldPlanValue(handCandidates, hand, [], false);
+  const canReleaseJoker = hand.some(isWild)
+    && canFormCanastaFromHand(hand)
+    && !hasCleanCanasta(hand)
+    && hasCleanCanasta(liftedTiles, discardTileIds, handTileIds);
+  return liftedValue - handValue
+    + (canReleaseJoker ? RELEASED_JOKER_VALUE : 0)
+    - allDiscardTiles.length * DISCARD_TILE_PICKUP_COST;
 }
 
 function canExtendMeldWithDiscard(state: GameState, playerId: number, discardWindow: number): boolean {
@@ -671,13 +954,21 @@ function canTakeDeadAfterMeldSequence(state: GameState, candidate: GameState, pl
   ) return false;
   if (candidate.players.some((player) => player.team === team && player.deadTaken)) return true;
 
+  const searchBudget = candidate.players[playerId].hand.length > 14
+    ? { remaining: MAX_LARGE_HAND_COMPLETION_SEARCH_NODES }
+    : undefined;
   const visited = new Set<string>();
   const canPlayOut = (current: GameState): boolean => {
+    if (!consumeMeldSearchNode(searchBudget)) return false;
     const hand = current.players[playerId].hand;
-    if (canMeldHandCompletely(hand)) return true;
+    if (canMeldHandCompletely(hand, false, searchBudget)) return true;
     if (hand.some((tile) =>
       tile.id !== current.restrictedDiscardTileId
-      && canMeldHandCompletely(hand.filter((handTile) => handTile.id !== tile.id)))) return true;
+      && canMeldHandCompletely(
+        hand.filter((handTile) => handTile.id !== tile.id),
+        false,
+        searchBudget,
+      ))) return true;
 
     const key = [
       hand.map((tile) => tile.id).sort().join(','),
@@ -709,15 +1000,23 @@ function canCloseAfterMeldSequence(state: GameState, playerId: number): boolean 
   const teamHasTakenDead = state.players.some((member) => member.team === team && member.deadTaken);
   if (!teamHasTakenDead && state.deadPiles[team]?.length) return false;
 
+  const searchBudget = player.hand.length > 14
+    ? { remaining: MAX_LARGE_HAND_COMPLETION_SEARCH_NODES }
+    : undefined;
   const visited = new Set<string>();
   const canPlayOut = (current: GameState): boolean => {
     if (current.phase === 'round-over' || current.phase === 'match-over') return true;
+    if (!consumeMeldSearchNode(searchBudget)) return false;
     const hand = current.players[playerId].hand;
     const needsCanasta = !current.melds.some((meld) => meld.team === team && isCanasta(meld));
-    if (canMeldHandCompletely(hand, needsCanasta)) return true;
+    if (canMeldHandCompletely(hand, needsCanasta, searchBudget)) return true;
     if (hand.some((tile) =>
       tile.id !== current.restrictedDiscardTileId
-      && canMeldHandCompletely(hand.filter((handTile) => handTile.id !== tile.id), needsCanasta)
+      && canMeldHandCompletely(
+        hand.filter((handTile) => handTile.id !== tile.id),
+        needsCanasta,
+        searchBudget,
+      )
     )) return true;
 
     const key = [
@@ -1046,6 +1345,9 @@ export function runComputerTurnSteps(
     && opponentNearCut
     && !ownTeamHasCanasta
     && !canFormCanastaToAvoidCut;
+  const hasImmediateLiftReason = canTakeDeadFromDiscard
+    || canCompleteOwnCanastaFromDiscard
+    || canFormCanastaToAvoidCut;
   const discardTiles = next.discard.slice(-discardWindow);
   const discardTileIds = new Set(discardTiles.map((tile) => tile.id));
   const discardWildTileIds = new Set(discardTiles.filter(isWild).map((tile) => tile.id));
@@ -1079,6 +1381,13 @@ export function runComputerTurnSteps(
   const canGainValuableWildFromDiscard = canEvaluateDiscard
     && discardWildGain >= MIN_DISCARD_WILD_GAIN
     && candidateWildMeldPlan !== null;
+  const discardPlanAdvantage = canEvaluateDiscard
+    && !shouldAvoidDiscardPile
+    && !hasImmediateLiftReason
+    && next.discard.length >= 5
+    ? evaluateDiscardPile(hand, discardTiles, next.discard, preferences)
+    : Number.NEGATIVE_INFINITY;
+  const canLiftForMeldPotential = discardPlanAdvantage >= MIN_DISCARD_PLAN_ADVANTAGE;
   const handMeldPlan = canEvaluateDiscard && liftedForDead
     ? findBestMeldPlan(hand, canLayOnLiftedHand, preferences)
     : null;
@@ -1115,6 +1424,7 @@ export function runComputerTurnSteps(
     && !canCompleteWorthwhileMeld
     && !canCompleteOwnCanastaFromDiscard
     && !canGainValuableWildFromDiscard
+    && !canLiftForMeldPotential
     && (preferences.ownMeldDiscardPileEvaluationProbability >= 1
       || (preferences.ownMeldDiscardPileEvaluationProbability > 0
         && random() < preferences.ownMeldDiscardPileEvaluationProbability));
@@ -1125,6 +1435,7 @@ export function runComputerTurnSteps(
     || canCloseOnlyAfterLift
     || canCompleteWorthwhileMeld
     || canGainValuableWildFromDiscard
+    || canLiftForMeldPotential
     || (shouldEvaluateOwnMelds && canExtendMeldWithDiscard(next, playerId, discardWindow)));
   let plannedDiscardMeld = shouldLift
     && canCompleteWorthwhileMeld
@@ -1147,6 +1458,7 @@ export function runComputerTurnSteps(
     }
     logGameDebug('computer:draw-decision', {
       shouldLift,
+      discardPlanAdvantage,
       stockCount: state.stock.length,
       discardCount: state.discard.length,
       action: steps[steps.length - 1]?.phase === 'round-over' ? 'terminar-mano' : shouldLift ? 'levantar-pozo' : 'robar-del-monton',
@@ -1420,6 +1732,7 @@ export function runComputerTurnSteps(
         (tiles) => tryRuleAction(() => layMeld(next, playerId, tiles.map((tile) => tile.id))) !== null,
         isAllowedMeld,
         preferences,
+        currentHand.length > 14 ? { remaining: MAX_RETAINED_MELD_SEARCH_NODES } : undefined,
       );
       if (retained) {
         retainedForManipulation = new Set(retained.map((tile) => tile.id));
@@ -1432,7 +1745,12 @@ export function runComputerTurnSteps(
     const availableHand = retainedForManipulation
       ? currentHand.filter((tile) => !retainedForManipulation?.has(tile.id))
       : currentHand;
-    const best = findBestMeld(availableHand, isAllowedMeld, preferences);
+    const best = findBestMeld(
+      availableHand,
+      isAllowedMeld,
+      preferences,
+      availableHand.length > 14 ? { remaining: MAX_LARGE_HAND_MELD_SEARCH_NODES } : undefined,
+    );
     if (best) {
       const layMeldProbability = next.mode === 'pairs'
         ? preferences.layMeldProbabilityForPairs

@@ -746,6 +746,179 @@ describe('turnos de la computadora', () => {
     assert.equal(skipsByChance[0].discard.length, 1);
   });
 
+  it('levanta un pozo largo que permite formar canasta limpia y varios juegos grandes desde la mano', () => {
+    const hand = [
+      tile('scenario-yellow-11-a', 'yellow', 11),
+      tile('scenario-joker', null, 0, 'joker'),
+      tile('scenario-red-5', 'red', 5),
+      tile('scenario-red-7', 'red', 7),
+      tile('scenario-yellow-13', 'yellow', 13),
+      tile('scenario-yellow-9-a', 'yellow', 9),
+      tile('scenario-yellow-7', 'yellow', 7),
+      tile('scenario-yellow-12', 'yellow', 12),
+      tile('scenario-yellow-11-b', 'yellow', 11),
+      tile('scenario-yellow-8', 'yellow', 8),
+      tile('scenario-yellow-9-b', 'yellow', 9),
+    ];
+    const discard = [
+      tile('scenario-yellow-10', 'yellow', 10),
+      tile('scenario-green-5', 'green', 5),
+      tile('scenario-yellow-3', 'yellow', 3),
+      tile('scenario-red-3', 'red', 3),
+      tile('scenario-blue-12', 'blue', 12),
+      tile('scenario-green-11', 'green', 11),
+      tile('scenario-blue-7-a', 'blue', 7),
+      tile('scenario-green-8', 'green', 8),
+      tile('scenario-green-6', 'green', 6),
+      tile('scenario-blue-7-b', 'blue', 7),
+      tile('scenario-green-13', 'green', 13),
+      tile('scenario-red-13', 'red', 13),
+      tile('scenario-green-9', 'green', 9),
+      tile('scenario-green-7', 'green', 7),
+      tile('scenario-green-4', 'green', 4),
+      tile('scenario-red-8', 'red', 8),
+      tile('scenario-red-6', 'red', 6),
+      tile('scenario-yellow-4', 'yellow', 4),
+      tile('scenario-green-2', 'green', 2),
+    ];
+    const opponentMelds = [
+      {
+        id: 'scenario-opponent-run',
+        kind: 'run',
+        team: 0,
+        tiles: [
+          tile('scenario-opponent-red-6', 'red', 6),
+          tile('scenario-opponent-wild', 'yellow', 2),
+          tile('scenario-opponent-red-8', 'red', 8),
+          tile('scenario-opponent-red-9', 'red', 9),
+        ],
+      },
+      {
+        id: 'scenario-opponent-ones',
+        kind: 'leg',
+        team: 0,
+        tiles: [
+          tile('scenario-opponent-yellow-1', 'yellow', 1),
+          tile('scenario-opponent-blue-1-a', 'blue', 1),
+          tile('scenario-opponent-blue-1-b', 'blue', 1),
+        ],
+      },
+    ];
+    const dead = Array.from({ length: 11 }, (_, index) =>
+      tile(`scenario-dead-${index}`, ['red', 'blue', 'green', 'yellow'][index % 4], (index % 13) + 1));
+    const initial = computerState({
+      hand,
+      melds: opponentMelds,
+      discard,
+      stock: [tile('scenario-stock', 'red', 4)],
+      deadPiles: [[], dead],
+      opponentHand: Array.from({ length: 6 }, (_, index) =>
+        tile(`scenario-opponent-hand-${index}`, ['red', 'blue', 'green', 'yellow'][index % 4], index + 2)),
+    });
+    const state = {
+      ...initial,
+      players: initial.players.map((player) => player.id === 1
+        ? { ...player, aiProfileId: 'multivac' }
+        : player),
+    };
+    const multivac = AI_PROFILES.find(({ id }) => id === 'multivac');
+
+    const steps = runComputerTurnSteps(state, multivac.preferences, () => 0.99);
+
+    assert.equal(discard.length, 19);
+    assert.equal(steps[0].discard.length, 0);
+    assert.equal(steps[0].players[1].hand.length, hand.length + discard.length);
+  });
+
+  it('levanta una ficha natural que limpia una canasta potencial y conserva el comodín en la mano', () => {
+    const joker = tile('clean-potential-joker', null, 0, 'joker');
+    const hand = [
+      tile('clean-potential-yellow-7', 'yellow', 7),
+      tile('clean-potential-yellow-8', 'yellow', 8),
+      tile('clean-potential-yellow-9', 'yellow', 9),
+      joker,
+      tile('clean-potential-yellow-11', 'yellow', 11),
+      tile('clean-potential-yellow-12', 'yellow', 12),
+      tile('clean-potential-yellow-13', 'yellow', 13),
+      tile('clean-potential-red-4', 'red', 4),
+      tile('clean-potential-blue-12', 'blue', 12),
+    ];
+    const discard = [
+      tile('clean-potential-yellow-10', 'yellow', 10),
+      tile('clean-potential-red-1', 'red', 1),
+      tile('clean-potential-blue-6', 'blue', 6),
+      tile('clean-potential-green-13', 'green', 13),
+      tile('clean-potential-red-9', 'red', 9),
+    ];
+    const initial = computerState({
+      hand,
+      discard,
+      stock: [tile('clean-potential-stock', 'green', 6)],
+    });
+    const state = {
+      ...initial,
+      players: initial.players.map((player) => player.id === 1
+        ? { ...player, aiProfileId: 'multivac' }
+        : player),
+    };
+    const multivac = AI_PROFILES.find(({ id }) => id === 'multivac');
+
+    const steps = runComputerTurnSteps(state, multivac.preferences, () => 0.99);
+
+    assert.equal(steps[0].discard.length, 0);
+    assert.ok(steps[0].players[1].hand.some((item) => item.id === joker.id));
+  });
+
+  it('suma combinaciones disjuntas al evaluar la utilidad de un pozo largo', () => {
+    const hand = [
+      tile('composite-red-5', 'red', 5),
+      tile('composite-red-7', 'red', 7),
+      tile('composite-yellow-3', 'yellow', 3),
+      tile('composite-yellow-9', 'yellow', 9),
+      tile('composite-blue-3', 'blue', 3),
+    ];
+    const discard = [
+      tile('composite-green-4', 'green', 4),
+      tile('composite-green-5', 'green', 5),
+      tile('composite-green-6', 'green', 6),
+      tile('composite-green-7', 'green', 7),
+      tile('composite-green-8', 'green', 8),
+      tile('composite-green-9', 'green', 9),
+      tile('composite-red-6', 'red', 6),
+      tile('composite-red-8', 'red', 8),
+      tile('composite-yellow-4', 'yellow', 4),
+      tile('composite-yellow-5', 'yellow', 5),
+      tile('composite-yellow-6', 'yellow', 6),
+      tile('composite-red-1', 'red', 1),
+      tile('composite-blue-2', 'blue', 2),
+      tile('composite-yellow-11', 'yellow', 11),
+      tile('composite-blue-10', 'blue', 10),
+      tile('composite-red-13', 'red', 13),
+      tile('composite-blue-1', 'blue', 1),
+      tile('composite-green-12', 'green', 12),
+      tile('composite-red-10', 'red', 10),
+      tile('composite-blue-13', 'blue', 13),
+    ];
+    const initial = computerState({
+      hand,
+      discard,
+      stock: [tile('composite-stock', 'green', 3)],
+    });
+    const state = {
+      ...initial,
+      players: initial.players.map((player) => player.id === 1
+        ? { ...player, aiProfileId: 'multivac' }
+        : player),
+    };
+    const multivac = AI_PROFILES.find(({ id }) => id === 'multivac');
+
+    const steps = runComputerTurnSteps(state, multivac.preferences, () => 0.99);
+
+    assert.equal(discard.length, 20);
+    assert.equal(steps[0].discard.length, 0);
+    assert.equal(steps[0].players[1].hand.length, hand.length + discard.length);
+  });
+
   it('roba del montón si una ficha del pozo completaría juego pero no reúne cinco fichas', () => {
     const hand = [tile('computer-green-9', 'green', 9), tile('computer-green-7', 'green', 7), tile('computer-red-7', 'red', 7)];
     const topDiscard = tile('computer-green-8-discard', 'green', 8);
