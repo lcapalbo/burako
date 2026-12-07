@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+  <defs>
+    <clipPath id="clipCircle">
+      <circle cx="400" cy="400" r="362" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#clipCircle)">
+    <g transform="translate(400 400) scale(1.18) translate(-400 -400)">
+      <path d="M 235 220 Q 235 110 400 105 Q 565 110 565 220 L 565 540 L 240 540 Z" fill="#3A2418" />
+      <rect x="240" y="460" width="320" height="300" rx="50" fill="#7A4A9A" />
+      <rect x="350" y="460" width="100" height="140" fill="#F5F0E6" />
+      <ellipse cx="400" cy="290" rx="175" ry="165" fill="#F2C9A0" />
+      <path d="M 250 200 Q 240 350 258 440 L 296 490 Q 272 350 282 140 Z" fill="#4A2418" />
+      <path d="M 550 200 Q 560 350 542 480 L 504 490 Q 528 350 518 140 Z" fill="#4A2418" />
+      <path d="M 250 290 Q 250 115 400 110 Q 550 115 550 290 L 520 240 Q 400 200 280 240 Z"
+        fill="#5A2418" />
+      <circle cx="335" cy="300" r="22" fill="#14141E" />
+      <circle cx="465" cy="300" r="22" fill="#14141E" />
+      <path d="M 348 384 Q 375 368 400 384 Q 425 368 452 384 Q 400 418 348 384 Z" fill="#C84A5A" />
+      <path d="M 352 386 Q 400 396 448 386" fill="none" stroke="#7A2432" stroke-width="3"
+        stroke-linecap="round" />
+    </g>
+  </g>
+  <circle cx="400" cy="400" r="365" fill="none" stroke="#FFC850" stroke-width="6" />
+</svg>

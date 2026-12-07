@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+    <defs>
+        <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#F2F6FA" />
+            <stop offset="100%" stop-color="#AEBBCB" />
+        </linearGradient>
+        <radialGradient id="eye" cx="50%" cy="40%" r="65%">
+            <stop offset="0%" stop-color="#BFF3FF" />
+            <stop offset="55%" stop-color="#35C8E8" />
+            <stop offset="100%" stop-color="#0B7EA6" />
+        </radialGradient>
+        <clipPath id="clipCircle">
+            <circle cx="400" cy="400" r="362" />
+        </clipPath>
+    </defs>
+    <g clip-path="url(#clipCircle)">
+        <g transform="translate(-50 -90) scale(1.1)">
+            <rect x="392" y="150" width="16" height="58" rx="8" fill="#5A6B80" />
+            <circle cx="400" cy="146" r="22" fill="#FFC850" />
+            <circle cx="400" cy="146" r="10" fill="#FFE9A8" />
+            <path d="M 250 800 L 270 640 Q 400 610 530 640 L 550 800 Z" fill="url(#metal)" />
+            <path d="M 250 800 L 270 640 Q 400 610 530 640 L 550 800 Z" fill="none" stroke="#3E4E63"
+                stroke-width="5" />
+            <circle cx="400" cy="710" r="42" fill="#14263F" />
+            <circle cx="400" cy="710" r="30" fill="#35C8E8" />
+            <circle cx="400" cy="710" r="12" fill="#DFFBFF" />
+            <rect x="300" y="660" width="200" height="10" rx="5" fill="#3E4E63" opacity="0.35" />
+            <rect x="330" y="635" width="140" height="10" rx="5" fill="#3E4E63" opacity="0.25" />
+            <path
+                d="M 250 268 Q 250 198 320 198 L 480 198 Q 550 198 550 268 L 550 520 Q 550 590 480 590 L 320 590 Q 250 590 250 520 Z"
+                fill="url(#metal)" />
+            <path
+                d="M 250 268 Q 250 198 320 198 L 480 198 Q 550 198 550 268 L 550 520 Q 550 590 480 590 L 320 590 Q 250 590 250 520 Z"
+                fill="none" stroke="#3E4E63" stroke-width="5" />
+            <path
+                d="M 262 268 Q 262 220 310 220 L 490 220 Q 538 220 538 268 L 538 350 Q 400 392 262 350 Z"
+                fill="#FFFFFF" opacity="0.35" />
+            <rect x="292" y="342" width="216" height="92" rx="46" fill="#14263F" />
+            <circle cx="352" cy="388" r="30" fill="url(#eye)" />
+            <circle cx="448" cy="388" r="30" fill="url(#eye)" />
+            <circle cx="362" cy="378" r="9" fill="#FFFFFF" />
+            <circle cx="458" cy="378" r="9" fill="#FFFFFF" />
+            <rect x="388" y="452" width="24" height="34" rx="10" fill="#8A99AB" />
+            <path d="M 336 508 Q 400 548 464 508" fill="none" stroke="#14263F" stroke-width="7"
+                stroke-linecap="round" />
+            <circle cx="292" cy="480" r="13" fill="#FFC850" />
+            <circle cx="508" cy="480" r="13" fill="#FFC850" />
+        </g>
+    </g>
+    <circle cx="400" cy="400" r="365" fill="none" stroke="#FFC850" stroke-width="6" />
+</svg>
