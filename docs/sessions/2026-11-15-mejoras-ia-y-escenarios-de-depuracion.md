@@ -10,7 +10,7 @@ Se refinaron las estrategias de la computadora para descartes, evaluación del p
 - Se amplió a 20 fichas el máximo del pozo analizado. La IA reserva comodines cuando puede necesitarlos en otras jugadas y evalúa combinaciones del pozo para evitar ayudar a completar canastas rivales.
 - Se agregaron preferencias de perfil para evitar extender juegos rivales, ajustar la probabilidad de bajar combinaciones en partidas individuales y en parejas, y retener juegos largos en partidas individuales para influir en los descartes rivales.
 - Se ajustaron las decisiones según el estado de los oponentes: cuándo priorizar descartes de más puntos, evitar levantar el pozo y ayudar a una pareja a completar una canasta.
-- Al jugar, la IA prioriza formar juegos nuevos o extender juegos pequeños antes que agrandar canastas, salvo que ayude a limpiarlas o acerque a su posición natural un #2 comodín en una escalera.
+- Al jugar, la IA prioriza formar juegos nuevos o extender juegos pequeños antes que agrandar canastas, salvo que ayude a volverlas puras o acerque a su posición natural un #2 comodín en una escalera.
 - `window.burakoDebug` permite guardar, listar y restaurar escenarios con nombre. Los escenarios no se sobrescriben al continuar la partida y se almacenan aparte del guardado automático.
 
 ## Decisiones técnicas y reglas

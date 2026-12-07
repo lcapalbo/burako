@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { addToMeld, createGame as createGameWithRandomStarter, discardOpeningDrawAndRedraw, discardTile, drawFromStock, finishEmptyStock, getMeldKind, isCanasta, isCleanMeld, keepOpeningDraw, layMeld, nextRound, sortTiles, sortTilesByNumber, takeDiscardPile, tilePoints } from '../.test-build/game.js';
+import { addToMeld, createGame as createGameWithRandomStarter, discardOpeningDrawAndRedraw, discardTile, drawFromStock, finishEmptyStock, getMeldKind, isCanasta, isPureMeld, keepOpeningDraw, layMeld, nextRound, sortTiles, sortTilesByNumber, takeDiscardPile, tilePoints } from '../.test-build/game.js';
 import { getAiProfileById } from '../.test-build/aiProfiles.js';
 
 const tile = (id, color, value, kind = 'number') => ({ id, color, value, kind });
@@ -69,7 +69,7 @@ describe('combinaciones, comodines y canastas', () => {
 
     assert.equal(meld.kind, 'run');
     assert.deepEqual(meld.tiles.map((item) => item.id), [four.id, wildTwo.id, six.id]);
-    assert.equal(isCleanMeld(meld), false);
+    assert.equal(isPureMeld(meld), false);
   });
 
   it('permite un #2 natural y un segundo #2 como comodín en una escalera', () => {
@@ -83,7 +83,7 @@ describe('combinaciones, comodines y canastas', () => {
     };
 
     assert.equal(getMeldKind(meld.tiles), 'run');
-    assert.equal(isCleanMeld(meld), false);
+    assert.equal(isPureMeld(meld), false);
   });
 
   it('ordena una escalera bajada y reubica el comodín al agregar una ficha', () => {
@@ -114,41 +114,41 @@ describe('combinaciones, comodines y canastas', () => {
     ]), 'run');
   });
 
-  it('cuenta el #2 natural como ficha limpia', () => {
+  it('cuenta el #2 natural como ficha pura', () => {
     const tiles = [2, 3, 4, 5, 6, 7, 8].map((value) => tile(`run-${value}`, 'green', value));
     const meld = { id: 'natural-two', kind: 'run', tiles, team: 0 };
-    assert.equal(isCleanMeld(meld), true);
-    assert.equal(isCleanMeld({ ...meld, tiles: [tile('x', 'green', 4), tile('wild', null, 0, 'joker'), tile('y', 'green', 6)] }), false);
+    assert.equal(isPureMeld(meld), true);
+    assert.equal(isPureMeld({ ...meld, tiles: [tile('x', 'green', 4), tile('wild', null, 0, 'joker'), tile('y', 'green', 6)] }), false);
   });
 
-  it('marca como canasta desde siete fichas y distingue limpia de sucia', () => {
+  it('marca como canasta desde siete fichas y distingue pura de impura', () => {
     const sixTileRun = [3, 4, 5, 6, 7, 8].map((value) => tile(`six-${value}`, 'red', value));
-    const cleanCanasta = {
-      id: 'clean-canasta',
+    const pureCanasta = {
+      id: 'pure-canasta',
       kind: 'run',
-      tiles: [3, 4, 5, 6, 7, 8, 9].map((value) => tile(`clean-${value}`, 'red', value)),
+      tiles: [3, 4, 5, 6, 7, 8, 9].map((value) => tile(`pure-${value}`, 'red', value)),
       team: 0,
     };
-    const dirtyCanasta = {
-      id: 'dirty-canasta',
+    const impureCanasta = {
+      id: 'impure-canasta',
       kind: 'run',
       tiles: [
-        tile('dirty-3', 'blue', 3),
-        tile('dirty-4', 'blue', 4),
-        tile('dirty-joker', null, 0, 'joker'),
-        tile('dirty-6', 'blue', 6),
-        tile('dirty-7', 'blue', 7),
-        tile('dirty-8', 'blue', 8),
-        tile('dirty-9', 'blue', 9),
+        tile('impure-3', 'blue', 3),
+        tile('impure-4', 'blue', 4),
+        tile('impure-joker', null, 0, 'joker'),
+        tile('impure-6', 'blue', 6),
+        tile('impure-7', 'blue', 7),
+        tile('impure-8', 'blue', 8),
+        tile('impure-9', 'blue', 9),
       ],
       team: 0,
     };
 
-    assert.equal(isCanasta({ ...cleanCanasta, tiles: sixTileRun }), false);
-    assert.equal(isCanasta(cleanCanasta), true);
-    assert.equal(isCleanMeld(cleanCanasta), true);
-    assert.equal(isCanasta(dirtyCanasta), true);
-    assert.equal(isCleanMeld(dirtyCanasta), false);
+    assert.equal(isCanasta({ ...pureCanasta, tiles: sixTileRun }), false);
+    assert.equal(isCanasta(pureCanasta), true);
+    assert.equal(isPureMeld(pureCanasta), true);
+    assert.equal(isCanasta(impureCanasta), true);
+    assert.equal(isPureMeld(impureCanasta), false);
   });
 });
 
@@ -369,17 +369,17 @@ describe('muerto, cierre y jugadas', () => {
 });
 
 describe('puntaje de la mano', () => {
-  it('detalla canasta sucia, muerto, fichas bajadas y fichas en atril', () => {
+  it('detalla canasta impura, muerto, fichas bajadas y fichas en atril', () => {
     const initial = createGame(5000, () => 0.5, [10, -20], 2);
-    const dirtyTiles = [3, 4, 6, 7, 8, 9].map((value) => tile(`dirty-detail-${value}`, 'red', value));
-    dirtyTiles.push(tile('dirty-detail-joker', null, 0, 'joker'));
+    const impureTiles = [3, 4, 6, 7, 8, 9].map((value) => tile(`impure-detail-${value}`, 'red', value));
+    impureTiles.push(tile('impure-detail-joker', null, 0, 'joker'));
     const players = [...initial.players];
     players[0] = { ...players[0], hand: [tile('detail-human-rack', 'blue', 5)], deadTaken: true };
     players[1] = { ...players[1], hand: [tile('detail-computer-rack', 'green', 9)] };
     const state = {
       ...initial,
       players,
-      melds: [{ id: 'dirty-detail-canasta', kind: 'run', tiles: dirtyTiles, team: 0 }],
+      melds: [{ id: 'impure-detail-canasta', kind: 'run', tiles: impureTiles, team: 0 }],
       stock: [],
       deadPiles: [[], []],
       phase: 'draw',
@@ -388,8 +388,8 @@ describe('puntaje de la mano', () => {
     const ended = finishEmptyStock(state, 0);
 
     assert.deepEqual(ended.roundHistory[0].scores[0], {
-      cleanCanastas: 0,
-      dirtyCanastas: 100,
+      pureCanastas: 0,
+      impureCanastas: 100,
       dead: 100,
       closure: 0,
       meldTiles: 90,
@@ -397,8 +397,8 @@ describe('puntaje de la mano', () => {
       total: 285,
     });
     assert.deepEqual(ended.roundHistory[0].scores[1], {
-      cleanCanastas: 0,
-      dirtyCanastas: 0,
+      pureCanastas: 0,
+      impureCanastas: 0,
       dead: -100,
       closure: 0,
       meldTiles: 0,
@@ -420,8 +420,8 @@ describe('puntaje de la mano', () => {
     const ended = finishEmptyStock(state, 0);
     assert.equal(ended.scores[0], 145);
     assert.deepEqual(ended.roundHistory[0].scores[0], {
-      cleanCanastas: 200,
-      dirtyCanastas: 0,
+      pureCanastas: 200,
+      impureCanastas: 0,
       dead: -100,
       closure: 0,
       meldTiles: 45,
@@ -429,8 +429,8 @@ describe('puntaje de la mano', () => {
       total: 145,
     });
     assert.deepEqual(ended.roundHistory[0].scores[1], {
-      cleanCanastas: 0,
-      dirtyCanastas: 0,
+      pureCanastas: 0,
+      impureCanastas: 0,
       dead: -100,
       closure: 0,
       meldTiles: 0,
@@ -457,8 +457,8 @@ describe('puntaje de la mano', () => {
     const ended = finishEmptyStock(state, 0);
     assert.equal(ended.scores[0], 330);
     assert.deepEqual(ended.roundHistory[0].scores[0], {
-      cleanCanastas: 200,
-      dirtyCanastas: 0,
+      pureCanastas: 200,
+      impureCanastas: 0,
       dead: 100,
       closure: 0,
       meldTiles: 45,
@@ -467,19 +467,19 @@ describe('puntaje de la mano', () => {
     });
   });
 
-  it('puntúa la canasta sucia con bono de 100 y aplica el bono del muerto levantado', () => {
+  it('puntúa la canasta impura con bono de 100 y aplica el bono del muerto levantado', () => {
     const initial = createGame(2000, () => 0.5);
     const meld = {
-      id: 'dirty-canasta-score',
+      id: 'impure-canasta-score',
       kind: 'run',
       tiles: [
-        tile('dirty-score-3', 'red', 3),
-        tile('dirty-score-4', 'red', 4),
-        tile('dirty-score-joker', null, 0, 'joker'),
-        tile('dirty-score-6', 'red', 6),
-        tile('dirty-score-7', 'red', 7),
-        tile('dirty-score-8', 'red', 8),
-        tile('dirty-score-9', 'red', 9),
+        tile('impure-score-3', 'red', 3),
+        tile('impure-score-4', 'red', 4),
+        tile('impure-score-joker', null, 0, 'joker'),
+        tile('impure-score-6', 'red', 6),
+        tile('impure-score-7', 'red', 7),
+        tile('impure-score-8', 'red', 8),
+        tile('impure-score-9', 'red', 9),
       ],
       team: 0,
     };
@@ -496,23 +496,23 @@ describe('puntaje de la mano', () => {
 
   it('resuelve correctamente cuando ambos equipos superan el objetivo en la misma mano', () => {
     const initial = createGame(2000, () => 0.5, [1990, 1990]);
-    const makeCleanCanasta = (team, prefix) => ({
+    const makePureCanasta = (team, prefix) => ({
       id: `${prefix}-canasta`,
       kind: 'run',
       tiles: [3, 4, 5, 6, 7, 8, 9].map((value) => tile(`${prefix}-${value}`, 'red', value)),
       team,
     });
-    const makeDirtyCanasta = () => ({
-      id: 'target-dirty-canasta',
+    const makeImpureCanasta = () => ({
+      id: 'target-impure-canasta',
       kind: 'run',
       tiles: [
-        tile('target-dirty-3', 'blue', 3),
-        tile('target-dirty-4', 'blue', 4),
-        tile('target-dirty-joker', null, 0, 'joker'),
-        tile('target-dirty-6', 'blue', 6),
-        tile('target-dirty-7', 'blue', 7),
-        tile('target-dirty-8', 'blue', 8),
-        tile('target-dirty-9', 'blue', 9),
+        tile('target-impure-3', 'blue', 3),
+        tile('target-impure-4', 'blue', 4),
+        tile('target-impure-joker', null, 0, 'joker'),
+        tile('target-impure-6', 'blue', 6),
+        tile('target-impure-7', 'blue', 7),
+        tile('target-impure-8', 'blue', 8),
+        tile('target-impure-9', 'blue', 9),
       ],
       team: 1,
     });
@@ -525,7 +525,7 @@ describe('puntaje de la mano', () => {
       phase: 'draw',
     });
 
-    const higherScoreWins = finishEmptyStock(exhaustedState([makeCleanCanasta(0, 'higher'), makeDirtyCanasta()]), 0);
+    const higherScoreWins = finishEmptyStock(exhaustedState([makePureCanasta(0, 'higher'), makeImpureCanasta()]), 0);
     assert.deepEqual(higherScoreWins.scores, [2335, 2280]);
     assert.deepEqual(higherScoreWins.roundHistory[0].scores.map((score) => score.total), [345, 290]);
     assert.deepEqual(higherScoreWins.scores, initial.scores.map((score, team) => score + higherScoreWins.roundHistory[0].scores[team].total));
@@ -533,12 +533,12 @@ describe('puntaje de la mano', () => {
     assert.equal(higherScoreWins.winner, 0);
     assert.equal(higherScoreWins.result, '¡Felicitaciones, ganaste la partida!');
 
-    const computerWins = finishEmptyStock(exhaustedState([makeDirtyCanasta(), makeCleanCanasta(1, 'higher-computer')]), 0);
+    const computerWins = finishEmptyStock(exhaustedState([makeImpureCanasta(), makePureCanasta(1, 'higher-computer')]), 0);
     assert.deepEqual(computerWins.scores, initial.scores.map((score, team) => score + computerWins.roundHistory[0].scores[team].total));
     assert.equal(computerWins.winner, 1);
     assert.equal(computerWins.result, `Otra vez será: ${initial.players[1].name} ganó la partida.`);
 
-    const tiedScore = finishEmptyStock(exhaustedState([makeCleanCanasta(0, 'tie-a'), makeCleanCanasta(1, 'tie-b')]), 0);
+    const tiedScore = finishEmptyStock(exhaustedState([makePureCanasta(0, 'tie-a'), makePureCanasta(1, 'tie-b')]), 0);
     assert.deepEqual(tiedScore.scores, [2335, 2335]);
     assert.deepEqual(tiedScore.roundHistory[0].scores.map((score) => score.total), [345, 345]);
     assert.deepEqual(tiedScore.scores, initial.scores.map((score, team) => score + tiedScore.roundHistory[0].scores[team].total));
@@ -548,13 +548,13 @@ describe('puntaje de la mano', () => {
   });
 
   it('usa textos plurales al anunciar el resultado de una partida por parejas', () => {
-    const makeCleanCanasta = (team, prefix) => ({
+    const makePureCanasta = (team, prefix) => ({
       id: `${prefix}-canasta`,
       kind: 'run',
       tiles: [3, 4, 5, 6, 7, 8, 9].map((value) => tile(`${prefix}-${value}`, 'red', value)),
       team,
     });
-    const makeDirtyCanasta = (prefix, team = 1) => ({
+    const makeImpureCanasta = (prefix, team = 1) => ({
       id: `${prefix}-canasta`,
       kind: 'run',
       tiles: [
@@ -581,14 +581,14 @@ describe('puntaje de la mano', () => {
     };
 
     const pairWins = finishEmptyStock(exhaustedPairState([1990, 1990], [
-      makeCleanCanasta(0, 'pair-winner'),
-      makeDirtyCanasta('pair-loser'),
+      makePureCanasta(0, 'pair-winner'),
+      makeImpureCanasta('pair-loser'),
     ]), 0);
     assert.equal(pairWins.result, '¡Felicitaciones, ganaron la partida!');
 
     const pairLoses = finishEmptyStock(exhaustedPairState([1990, 1990], [
-      makeDirtyCanasta('pair-loser', 0),
-      makeCleanCanasta(1, 'pair-winner'),
+      makeImpureCanasta('pair-loser', 0),
+      makePureCanasta(1, 'pair-winner'),
     ]), 0);
     assert.equal(pairLoses.result, 'Otra vez será: el equipo rival ganó la partida.');
   });
@@ -606,8 +606,8 @@ describe('puntaje de la mano', () => {
     assert.equal(ended.phase, 'round-over');
     assert.equal(ended.scores[0], 445);
     assert.deepEqual(ended.roundHistory[0].scores[0], {
-      cleanCanastas: 200,
-      dirtyCanastas: 0,
+      pureCanastas: 200,
+      impureCanastas: 0,
       dead: 100,
       closure: 100,
       meldTiles: 45,
@@ -615,8 +615,8 @@ describe('puntaje de la mano', () => {
       total: 445,
     });
     assert.deepEqual(ended.roundHistory[0].scores[1], {
-      cleanCanastas: 0,
-      dirtyCanastas: 0,
+      pureCanastas: 0,
+      impureCanastas: 0,
       dead: -100,
       closure: 0,
       meldTiles: 0,

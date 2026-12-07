@@ -23,7 +23,7 @@ export const DEFAULT_AI_PREFERENCES: AiPreferences = {
   discardPileWindow: 20, // Cantidad máxima de fichas superiores del pozo que analiza al evaluar levantarlo.
   preferredMeldKind: 'none', // Tipo de combinación preferida al hacer juegos; none la reparte por igual.
   meldKindPreferenceBonus: 2, // Magnitud de la preferencia por tipo de combinacion
-  avoidOpponentCanastaDiscards: false, // Evita descartes que ayuden a completar o limpiar canastas rivales.
+  avoidOpponentCanastaDiscards: false, // Evita descartes que ayuden a completar o volver puras las canastas rivales.
   avoidOpponentMeldExtensions: false, // Evita que rivales sin canasta lleven sus juegos a cinco o seis fichas.
   layMeldProbability: 0.7, // Probabilidad de bajar una combinación disponible (vs retenerla en su atril) al jugar solo.
   layMeldProbabilityForPairs: 1, // Probabilidad de bajar combinaciones al jugar pareja, para que el compañero sume más fichas.

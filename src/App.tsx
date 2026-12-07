@@ -41,9 +41,11 @@ import {
   type BurakoDebugHelper,
 } from './diagnostics';
 
-const SAVE_KEY = 'burako-local-game-v1';
+const SAVE_KEY = 'burako-local-game-v2';
+const LEGACY_SAVE_KEY = 'burako-local-game-v1';
+const SAVE_VERSION = 2;
 const PLAYER_AVATAR_KEY = 'burako-player-avatar-v1';
-const DEBUG_GAMES_KEY = 'burako-debug-games-v1';
+const DEBUG_GAMES_KEY = 'burako-debug-games-v2';
 const AI_THINKING_DELAY_MS = 500;
 const COMPUTER_MOVE_DELAY_MS = 700;
 const RECENT_TILE_DURATION_MS = 1400;
@@ -51,7 +53,7 @@ const RECENT_DISCARD_DURATION_MS = RECENT_TILE_DURATION_MS * 2;
 const TILE_FLIGHT_DURATION_MS = 560;
 const MAX_UNDO_STEPS = 10;
 type GameHistory = { states: GameState[]; cursor: number };
-type DebugGameCollection = { version: 1; games: Record<string, GameState> };
+type DebugGameCollection = { version: 2; games: Record<string, GameState> };
 type TileFlight = {
   id: number;
   batchId: number;
@@ -108,10 +110,11 @@ function canLayMeldSelection(state: GameState, tileIds: string[]): boolean {
 
 function loadSavedGame(): GameState | null {
   try {
+    window.localStorage.removeItem(LEGACY_SAVE_KEY);
     const saved = window.localStorage.getItem(SAVE_KEY);
     if (!saved) return null;
     const value = JSON.parse(saved) as { version?: number; game?: GameState & { mode?: GameMode } };
-    if (value.version !== 1 || !value.game || !Array.isArray(value.game.players)
+    if (value.version !== SAVE_VERSION || !value.game || !Array.isArray(value.game.players)
       || (value.game.players.length !== 2 && value.game.players.length !== 4)) return null;
     const mode = value.game.mode ?? (value.game.players.length === 4 ? 'pairs' : 'individual');
     if (mode !== 'individual' && mode !== 'pairs') return null;
@@ -140,7 +143,7 @@ function getDebugGameName(name: string): string {
 
 function readDebugGames(): DebugGameCollection {
   const saved = window.localStorage.getItem(DEBUG_GAMES_KEY);
-  if (!saved) return { version: 1, games: {} };
+  if (!saved) return { version: 2, games: {} };
 
   let value: unknown;
   try {
@@ -152,7 +155,7 @@ function readDebugGames(): DebugGameCollection {
     throw new Error('El almacenamiento de partidas de depuración tiene un formato inválido.');
   }
   const collection = value as { version?: unknown; games?: unknown };
-  if (collection.version !== 1 || !collection.games || typeof collection.games !== 'object' || Array.isArray(collection.games)) {
+  if (collection.version !== 2 || !collection.games || typeof collection.games !== 'object' || Array.isArray(collection.games)) {
     throw new Error('El almacenamiento de partidas de depuración tiene un formato o versión inválidos.');
   }
   return collection as DebugGameCollection;
@@ -431,7 +434,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      if (game) window.localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 1, game }));
+      if (game) window.localStorage.setItem(SAVE_KEY, JSON.stringify({ version: SAVE_VERSION, game }));
       else window.localStorage.removeItem(SAVE_KEY);
     } catch (issue) {
       setError('No se pudo guardar la partida en este dispositivo.', game, issue);
@@ -886,8 +889,8 @@ export default function App() {
     ? [currentRoundScore.scores[0].total, currentRoundScore.scores[1].total]
     : game.round === 1 ? [game.scores[0], game.scores[1]] : null;
   const pointsRows = currentRoundScore ? [
-    { label: 'Canastas limpias', scores: currentRoundScore.scores.map((score) => score.cleanCanastas) },
-    { label: 'Canastas sucias', scores: currentRoundScore.scores.map((score) => score.dirtyCanastas) },
+    { label: 'Canastas puras', scores: currentRoundScore.scores.map((score) => score.pureCanastas) },
+    { label: 'Canastas impuras', scores: currentRoundScore.scores.map((score) => score.impureCanastas) },
     { label: 'Bono del muerto', scores: currentRoundScore.scores.map((score) => score.dead) },
     { label: 'Bono de cierre', scores: currentRoundScore.scores.map((score) => score.closure) },
     { label: 'Fichas en juegos bajados', scores: currentRoundScore.scores.map((score) => score.meldTiles) },

@@ -22,8 +22,8 @@ export type Player = {
 };
 export type GameMode = 'individual' | 'pairs';
 export type HandScoreBreakdown = {
-  cleanCanastas: number;
-  dirtyCanastas: number;
+  pureCanastas: number;
+  impureCanastas: number;
   dead: number;
   closure: number;
   meldTiles: number;
@@ -151,7 +151,7 @@ export function isCanasta(meld: Meld): boolean {
   return meld.tiles.length >= 7;
 }
 
-export function isCleanMeld(meld: Meld): boolean {
+export function isPureMeld(meld: Meld): boolean {
   return canFormLeg(meld.tiles, false) || canFormRun(meld.tiles, false);
 }
 
@@ -374,17 +374,17 @@ function takeDeadIfNeeded(state: GameState, player: Player, indirect: boolean): 
 
 function scoreRound(state: GameState, closureWinner: number | null): GameState {
   const roundScores: [HandScoreBreakdown, HandScoreBreakdown] = [
-    { cleanCanastas: 0, dirtyCanastas: 0, dead: 0, closure: 0, meldTiles: 0, rackTiles: 0, total: 0 },
-    { cleanCanastas: 0, dirtyCanastas: 0, dead: 0, closure: 0, meldTiles: 0, rackTiles: 0, total: 0 },
+    { pureCanastas: 0, impureCanastas: 0, dead: 0, closure: 0, meldTiles: 0, rackTiles: 0, total: 0 },
+    { pureCanastas: 0, impureCanastas: 0, dead: 0, closure: 0, meldTiles: 0, rackTiles: 0, total: 0 },
   ];
   for (const team of [0, 1]) {
     const teamMelds = state.melds.filter((meld) => meld.team === team);
     const hasCanasta = teamMelds.some(isCanasta);
-    const cleanCanastas = teamMelds
-      .filter((meld) => isCanasta(meld) && isCleanMeld(meld))
+    const pureCanastas = teamMelds
+      .filter((meld) => isCanasta(meld) && isPureMeld(meld))
       .length * 200;
-    const dirtyCanastas = teamMelds
-      .filter((meld) => isCanasta(meld) && !isCleanMeld(meld))
+    const impureCanastas = teamMelds
+      .filter((meld) => isCanasta(meld) && !isPureMeld(meld))
       .length * 100;
     const meldPoints = teamMelds
       .reduce((sum, meld) => sum + meld.tiles.reduce((meldSum, tile) => meldSum + tilePoints(tile), 0), 0);
@@ -400,13 +400,13 @@ function scoreRound(state: GameState, closureWinner: number | null): GameState {
       : -100;
     const closureBonus = closureWinner !== null && state.players[closureWinner].team === team ? 100 : 0;
     const breakdown = roundScores[team];
-    breakdown.cleanCanastas = cleanCanastas;
-    breakdown.dirtyCanastas = dirtyCanastas;
+    breakdown.pureCanastas = pureCanastas;
+    breakdown.impureCanastas = impureCanastas;
     breakdown.dead = deadBonus;
     breakdown.closure = closureBonus;
     breakdown.meldTiles = hasCanasta || meldPoints === 0 ? meldPoints : -meldPoints;
     breakdown.rackTiles = rackPoints === 0 ? 0 : -rackPoints;
-    breakdown.total = breakdown.cleanCanastas + breakdown.dirtyCanastas + breakdown.dead
+    breakdown.total = breakdown.pureCanastas + breakdown.impureCanastas + breakdown.dead
       + breakdown.closure + breakdown.meldTiles + breakdown.rackTiles;
   }
   const scores = state.scores.map((score, team) => score + roundScores[team].total);

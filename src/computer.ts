@@ -6,7 +6,7 @@ import {
   finishEmptyStock,
   getMeldKind,
   isCanasta,
-  isCleanMeld,
+  isPureMeld,
   isWild,
   keepOpeningDraw,
   layMeld,
@@ -55,7 +55,7 @@ type MeldExtensionPlan = {
   tileIds: string[];
   targetSize: number;
   isCanasta: boolean;
-  isClean: boolean;
+  isPure: boolean;
   closesRound: boolean;
 };
 
@@ -97,7 +97,7 @@ function isBetterMeldExtensionPlan(
   if (!current) return true;
   if (candidate.closesRound !== current.closesRound) return candidate.closesRound;
   if (candidate.isCanasta !== current.isCanasta) return candidate.isCanasta;
-  if (candidate.isCanasta && candidate.isClean !== current.isClean) return candidate.isClean;
+  if (candidate.isCanasta && candidate.isPure !== current.isPure) return candidate.isPure;
   if (candidate.targetSize !== current.targetSize) return candidate.targetSize > current.targetSize;
   if (candidate.kind !== current.kind) return candidate.kind === 'run';
   return candidate.tileIds.length < current.tileIds.length;
@@ -504,7 +504,7 @@ function getDiscardMeldValue(
   preferences: AiPreferences,
 ): number {
   const value = getMeldValue(tiles, preferences, kind);
-  if (tiles.length < 7 || !isCleanMeld({ id: 'discard-evaluation', kind, tiles, team: 0 })) return value;
+  if (tiles.length < 7 || !isPureMeld({ id: 'discard-evaluation', kind, tiles, team: 0 })) return value;
   return value + 100;
 }
 
@@ -616,7 +616,7 @@ function getUnusedDiscardCost(
   return cost;
 }
 
-function hasCleanCanasta(
+function hasPureCanasta(
   tiles: Tile[],
   requiredDiscardTileIds: Set<string> = new Set(),
   requiredHandTileIds: Set<string> = new Set(),
@@ -727,8 +727,8 @@ function evaluateDiscardPile(
   const handValue = getBestDiscardMeldPlanValue(handCandidates, hand, [], false);
   const canReleaseJoker = hand.some(isWild)
     && canFormCanastaFromHand(hand)
-    && !hasCleanCanasta(hand)
-    && hasCleanCanasta(liftedTiles, discardTileIds, handTileIds);
+    && !hasPureCanasta(hand)
+    && hasPureCanasta(liftedTiles, discardTileIds, handTileIds);
   return liftedValue - handValue
     + (canReleaseJoker ? RELEASED_JOKER_VALUE : 0)
     - allDiscardTiles.length * DISCARD_TILE_PICKUP_COST;
@@ -778,7 +778,7 @@ function evaluateEmptyStockDiscardPile(
       sum + tilePoints(tile) * (handIds.has(tile.id) ? 2 : 1), 0);
     return [{
       ...candidate,
-      value: value + (isCanasta(meld) ? isCleanMeld(meld) ? 200 : 100 : 0),
+      value: value + (isCanasta(meld) ? isPureMeld(meld) ? 200 : 100 : 0),
       isCanasta: isCanasta(meld),
     }];
   });
@@ -1016,9 +1016,9 @@ function canCompleteCanastaFromDiscardPile(meld: Meld, discardPile: Tile[]): boo
   const needed = 7 - meld.tiles.length;
   if (needed > 0 && canExtendWith(needed, (tiles) => isCanasta({ ...meld, tiles }))) return true;
 
-  if (!isCanasta(meld) || isCleanMeld(meld) || meld.tiles.some((tile) => tile.kind === 'joker')) return false;
+  if (!isCanasta(meld) || isPureMeld(meld) || meld.tiles.some((tile) => tile.kind === 'joker')) return false;
   for (let count = 1; count <= Math.min(2, candidates.length); count += 1) {
-    if (canExtendWith(count, (tiles) => isCleanMeld({ ...meld, tiles }))) return true;
+    if (canExtendWith(count, (tiles) => isPureMeld({ ...meld, tiles }))) return true;
   }
   return false;
 }
@@ -1192,7 +1192,7 @@ function canHelpPurifyRunCanasta(meld: Meld, tile: Tile): boolean {
 
 function canPurifyCanastaByExtending(meld: Meld, candidate: GameState, meldId: string): boolean {
   const updatedMeld = candidate.melds.find((candidateMeld) => candidateMeld.id === meldId);
-  return Boolean(updatedMeld && !isCleanMeld(meld) && isCleanMeld(updatedMeld));
+  return Boolean(updatedMeld && !isPureMeld(meld) && isPureMeld(updatedMeld));
 }
 
 function isNaturalRunTwo(meld: Meld, tile: Tile): boolean {
@@ -1211,7 +1211,7 @@ function canSupportCanastaWithWild(state: GameState, meld: Meld, tile: Tile, pla
   return state.mode === 'pairs'
     && isActionWild(meld, tile)
     && meld.team === team
-    && isCleanMeld(meld)
+    && isPureMeld(meld)
     && (meld.tiles.length === 5 || meld.tiles.length === 6)
     && !state.melds.some((ownMeld) => ownMeld.team === team && isCanasta(ownMeld))
     && state.players.some((player) => player.team !== team && player.deadTaken);
@@ -1221,8 +1221,8 @@ function getWildExtensionPenalty(meld: Meld, tile: Tile): number {
   if (!isActionWild(meld, tile)) return 0;
   if (!isCanasta(meld)) return -meld.tiles.length;
   const updatedMeld = { ...meld, tiles: [...meld.tiles, tile] };
-  const dirtiesCanasta = isCleanMeld(meld) && !isCleanMeld(updatedMeld);
-  return 100 + Number(dirtiesCanasta) * 100;
+  const becomesImpure = isPureMeld(meld) && !isPureMeld(updatedMeld);
+  return 100 + Number(becomesImpure) * 100;
 }
 
 function canLayPairsRunWithWild(state: GameState, candidate: GameState): boolean {
@@ -1256,7 +1256,7 @@ function findBestMeldExtensionPlan(
   const orderedMelds = [...melds]
     .filter((meld) => meld.tiles.length >= 3 && meld.tiles.length < 7)
     .sort((a, b) =>
-      Number(isCleanMeld(b)) - Number(isCleanMeld(a))
+      Number(isPureMeld(b)) - Number(isPureMeld(a))
       || b.tiles.length - a.tiles.length
       || Number(b.kind === 'run') - Number(a.kind === 'run'));
 
@@ -1281,7 +1281,7 @@ function findBestMeldExtensionPlan(
           tileIds: addedTileIds,
           targetSize: currentMeld.tiles.length,
           isCanasta: isCanasta(currentMeld),
-          isClean: isCleanMeld(currentMeld),
+          isPure: isPureMeld(currentMeld),
           closesRound,
         };
         if (isBetterMeldExtensionPlan(plan, bestPlanForMeld)) bestPlanForMeld = plan;
@@ -1308,7 +1308,7 @@ function findBestMeldExtensionPlan(
         search(candidate, [...addedTileIds, tile.id]);
         if (
           bestPlanForMeld?.isCanasta
-          && bestPlanForMeld.isClean
+          && bestPlanForMeld.isPure
           && (!requireRoundClose || bestPlanForMeld.closesRound)
         ) return;
         if (budget.remaining <= 0) return;
@@ -1322,7 +1322,7 @@ function findBestMeldExtensionPlan(
       ? plan
       : bestPlan;
     bestPlan = nextBestPlan;
-    if (nextBestPlan.isCanasta && nextBestPlan.isClean && (!requireRoundClose || nextBestPlan.closesRound)) break;
+    if (nextBestPlan.isCanasta && nextBestPlan.isPure && (!requireRoundClose || nextBestPlan.closesRound)) break;
   }
 
   return bestPlan;
@@ -1715,13 +1715,13 @@ export function runComputerTurnSteps(
         : sortedMelds;
 
       for (const meld of orderedMelds) {
-        const preserveCleanCanastas = preferences.manipulateOpponentOnSinglePlay
+        const preservePureCanastas = preferences.manipulateOpponentOnSinglePlay
           && next.mode === 'individual';
         if (
-          preserveCleanCanastas
+          preservePureCanastas
           && meld.kind === 'run'
           && meld.tiles.length === 4
-          && isCleanMeld(meld)
+          && isPureMeld(meld)
           && !canCompleteOwnCanastaWithCurrentHand
           && !hasGuaranteedDeadTakingSequence
           && !hasGuaranteedRoundClosingSequence
@@ -1743,17 +1743,17 @@ export function runComputerTurnSteps(
           const actionIsWild = isActionWild(meld, tile);
           const candidateMeld = candidate.melds.find((candidateMeld) => candidateMeld.id === meld.id);
           const candidateMeldIsCanasta = Boolean(candidateMeld && isCanasta(candidateMeld));
-          const candidateMeldIsCleanCanasta = Boolean(
+          const candidateMeldIsPureCanasta = Boolean(
             candidateMeld
             && candidateMeldIsCanasta
-            && isCleanMeld(candidateMeld),
+            && isPureMeld(candidateMeld),
           );
-          if (preserveCleanCanastas && meldIsCanasta && isCleanMeld(meld) && actionIsWild) continue;
+          if (preservePureCanastas && meldIsCanasta && isPureMeld(meld) && actionIsWild) continue;
           if (
-            preserveCleanCanastas
+            preservePureCanastas
             && actionIsWild
             && candidateMeldIsCanasta
-            && !candidateMeldIsCleanCanasta
+            && !candidateMeldIsPureCanasta
             && !canCompleteOwnCanastaWithCurrentHand
           ) {
             const takesDead = canTakeDeadAfterMeldSequence(next, candidate, playerId);
@@ -1924,10 +1924,10 @@ export function runComputerTurnSteps(
         next = candidate;
         steps.push(next);
         logGameDebug('computer:meld-decision', {
-          action: 'bajar-canasta-limpia-del-atril',
+          action: 'bajar-canasta-pura-del-atril',
           tileIds: naturalCanasta.map((tile) => tile.id),
         });
-        logGameDebug('computer:step-applied', { action: 'bajar-canasta-limpia-del-atril', state: summarizeGameState(next) });
+        logGameDebug('computer:step-applied', { action: 'bajar-canasta-pura-del-atril', state: summarizeGameState(next) });
         continue;
       }
     }

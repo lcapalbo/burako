@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createGame as createGameWithRandomStarter, getMeldKind, isCanasta, isCleanMeld } from '../.test-build/game.js';
+import { createGame as createGameWithRandomStarter, getMeldKind, isCanasta, isPureMeld } from '../.test-build/game.js';
 import { AI_PROFILES, DEFAULT_AI_PREFERENCES } from '../.test-build/aiProfiles.js';
 import { chooseDiscard, findBestMeld, runComputerTurn, runComputerTurnSteps } from '../.test-build/computer.js';
 
@@ -299,13 +299,13 @@ describe('descarte de la computadora', () => {
     }).id, five.id);
   });
 
-  it('evita descartar la ficha que limpiaría una canasta de cualquiera de los rivales', () => {
+  it('evita descartar la ficha que puraría una canasta de cualquiera de los rivales', () => {
     const naturalThree = tile('opponent-purify-three', 'red', 3);
     const joker = tile('opponent-purify-joker', null, 0, 'joker');
     const meld = {
-      id: 'opponent-dirty-canasta',
+      id: 'opponent-impure-canasta',
       kind: 'run',
-      tiles: [2, 4, 5, 6, 7, 8, 9].map((value) => tile(`opponent-dirty-${value}`, 'red', value)),
+      tiles: [2, 4, 5, 6, 7, 8, 9].map((value) => tile(`opponent-impure-${value}`, 'red', value)),
       team: 1,
     };
 
@@ -395,27 +395,27 @@ describe('descarte de la computadora', () => {
     assert.ok([safeFive.id, otherFive.id].includes(discard.id));
   });
 
-  it('considera varias fichas del pozo para limpiar una canasta rival', () => {
+  it('considera varias fichas del pozo para purar una canasta rival', () => {
     const meld = {
-      id: 'opponent-dirty-run-with-two-gaps',
+      id: 'opponent-impure-run-with-two-gaps',
       kind: 'run',
-      tiles: [2, 4, 5, 7, 8, 9, 10].map((value) => tile(`opponent-dirty-run-${value}`, 'red', value)),
+      tiles: [2, 4, 5, 7, 8, 9, 10].map((value) => tile(`opponent-impure-run-${value}`, 'red', value)),
       team: 0,
     };
-    const six = tile('opponent-pile-clean-run-six', 'red', 6);
+    const six = tile('opponent-pile-pure-run-six', 'red', 6);
     const safeTwelve = tile('opponent-pile-safe-twelve-blue', 'blue', 12);
     const otherSafeTwelve = tile('opponent-pile-safe-twelve-green', 'green', 12);
-    const threeInPile = tile('opponent-pile-clean-run-three', 'red', 3);
+    const threeInPile = tile('opponent-pile-pure-run-three', 'red', 3);
     const preferences = { ...DEFAULT_AI_PREFERENCES, avoidOpponentCanastaDiscards: true };
 
     assert.equal(chooseDiscard([six, safeTwelve, otherSafeTwelve]).id, six.id);
-    const discardAvoidingClean = chooseDiscard([six, safeTwelve, otherSafeTwelve], null, {
+    const discardAvoidingPure = chooseDiscard([six, safeTwelve, otherSafeTwelve], null, {
       opponentMelds: [meld],
       discardPile: [threeInPile],
       preferences,
     });
 
-    assert.ok([safeTwelve.id, otherSafeTwelve.id].includes(discardAvoidingClean.id));
+    assert.ok([safeTwelve.id, otherSafeTwelve.id].includes(discardAvoidingPure.id));
   });
 });
 
@@ -746,7 +746,7 @@ describe('turnos de la computadora', () => {
     assert.equal(skipsByChance[0].discard.length, 1);
   });
 
-  it('levanta un pozo largo que permite formar canasta limpia y varios juegos grandes desde la mano', () => {
+  it('levanta un pozo largo que permite formar canasta pura y varios juegos grandes desde la mano', () => {
     const hand = [
       tile('scenario-yellow-11-a', 'yellow', 11),
       tile('scenario-joker', null, 0, 'joker'),
@@ -846,30 +846,30 @@ describe('turnos de la computadora', () => {
     assert.ok(steps.at(-1).players[1].hand.length < hand.length + discard.length);
   });
 
-  it('levanta una ficha natural que limpia una canasta potencial y conserva el comodín en la mano', () => {
-    const joker = tile('clean-potential-joker', null, 0, 'joker');
+  it('levanta una ficha natural que pura una canasta potencial y conserva el comodín en la mano', () => {
+    const joker = tile('pure-potential-joker', null, 0, 'joker');
     const hand = [
-      tile('clean-potential-yellow-7', 'yellow', 7),
-      tile('clean-potential-yellow-8', 'yellow', 8),
-      tile('clean-potential-yellow-9', 'yellow', 9),
+      tile('pure-potential-yellow-7', 'yellow', 7),
+      tile('pure-potential-yellow-8', 'yellow', 8),
+      tile('pure-potential-yellow-9', 'yellow', 9),
       joker,
-      tile('clean-potential-yellow-11', 'yellow', 11),
-      tile('clean-potential-yellow-12', 'yellow', 12),
-      tile('clean-potential-yellow-13', 'yellow', 13),
-      tile('clean-potential-red-4', 'red', 4),
-      tile('clean-potential-blue-12', 'blue', 12),
+      tile('pure-potential-yellow-11', 'yellow', 11),
+      tile('pure-potential-yellow-12', 'yellow', 12),
+      tile('pure-potential-yellow-13', 'yellow', 13),
+      tile('pure-potential-red-4', 'red', 4),
+      tile('pure-potential-blue-12', 'blue', 12),
     ];
     const discard = [
-      tile('clean-potential-yellow-10', 'yellow', 10),
-      tile('clean-potential-red-1', 'red', 1),
-      tile('clean-potential-blue-6', 'blue', 6),
-      tile('clean-potential-green-13', 'green', 13),
-      tile('clean-potential-red-9', 'red', 9),
+      tile('pure-potential-yellow-10', 'yellow', 10),
+      tile('pure-potential-red-1', 'red', 1),
+      tile('pure-potential-blue-6', 'blue', 6),
+      tile('pure-potential-green-13', 'green', 13),
+      tile('pure-potential-red-9', 'red', 9),
     ];
     const initial = computerState({
       hand,
       discard,
-      stock: [tile('clean-potential-stock', 'green', 6)],
+      stock: [tile('pure-potential-stock', 'green', 6)],
     });
     const state = {
       ...initial,
@@ -1377,7 +1377,7 @@ describe('turnos de la computadora', () => {
       && meld.tiles.some((item) => item.id === 'multivac-hand-blue-three')), false);
   });
 
-  it('arma canasta con el pozo, aprovecha comodines para armar una sucia, juego extra y extender existentes para poder cortar', () => {
+  it('arma canasta con el pozo, aprovecha comodines para armar una impura, juego extra y extender existentes para poder cortar', () => {
     const greenThree = tile('green-3-1', 'green', 3);
     const greenTwelve = tile('green-12-0', 'green', 12);
     const yellowTwelve = tile('yellow-12-1', 'yellow', 12);
@@ -1643,7 +1643,7 @@ describe('turnos de la computadora', () => {
 
     assert.equal(steps[0].players[1].hand.at(-1).id, 'yellow-5-0');
     assert.equal(yellowRun.tiles.length, 7);
-    assert.equal(isCleanMeld(yellowRun), true);
+    assert.equal(isPureMeld(yellowRun), true);
     assert.deepEqual(
       yellowRun.tiles.map((item) => item.value).sort((a, b) => a - b),
       [3, 4, 5, 6, 7, 8, 9],
@@ -1725,7 +1725,7 @@ describe('turnos de la computadora', () => {
   });
 
   it('permite agrandar una canasta para purificarla', () => {
-    const dirtyRun = {
+    const impureRun = {
       id: 'computer-purify-canasta',
       kind: 'run',
       tiles: [tile('computer-purify-two', 'red', 2), ...[4, 5, 6, 7, 8, 9].map((value) =>
@@ -1735,13 +1735,13 @@ describe('turnos de la computadora', () => {
     const three = tile('computer-purify-three', 'red', 3);
     const purified = runComputerTurn(computerState({
       hand: [three, tile('computer-purify-unmatched-blue', 'blue', 11), tile('computer-purify-unmatched-green', 'green', 12)],
-      melds: [dirtyRun],
+      melds: [impureRun],
       phase: 'play',
     }));
 
     assert.equal(purified.melds[0].tiles.length, 8);
     assert.ok(purified.melds[0].tiles.some((item) => item.id === three.id));
-    assert.equal(isCleanMeld(purified.melds[0]), true);
+    assert.equal(isPureMeld(purified.melds[0]), true);
   });
 
   it('permite agrandar una canasta de escalera si no hay otra opción de juego', () => {
@@ -1786,7 +1786,7 @@ describe('turnos de la computadora', () => {
   });
 
   it('prefiere extender otro juego si una canasta de escalera no tiene forma de purificarse', () => {
-    const impossibleToCleanRun = {
+    const impossibleToPurifyRun = {
       id: 'computer-impossible-purify-canasta',
       kind: 'run',
       tiles: [tile('computer-impossible-purify-two-blue', 'blue', 2), ...[4, 5, 6, 7, 8, 9, 10].map((value) =>
@@ -1802,11 +1802,11 @@ describe('turnos de la computadora', () => {
     };
     const preferLeg = runComputerTurn(computerState({
       hand: [impossibleThree, tile('computer-impossible-purify-unmatched-blue', 'blue', 11), tile('computer-impossible-purify-unmatched-green', 'green', 12)],
-      melds: [impossibleToCleanRun, threeLeg],
+      melds: [impossibleToPurifyRun, threeLeg],
       phase: 'play',
     }));
     assert.ok(preferLeg.melds.find((meld) => meld.id === threeLeg.id).tiles.some((item) => item.id === impossibleThree.id));
-    assert.ok(preferLeg.melds.find((meld) => meld.id === impossibleToCleanRun.id).tiles.every((item) => item.id !== impossibleThree.id));
+    assert.ok(preferLeg.melds.find((meld) => meld.id === impossibleToPurifyRun.id).tiles.every((item) => item.id !== impossibleThree.id));
   });
 
   it('termina la mano cuando el montón está vacío y no hay cinco fichas para levantar', () => {
@@ -2000,11 +2000,11 @@ describe('turnos de la computadora', () => {
 
     assert.ok(completedGreenRun.tiles.some((item) => item.id === greenOne.id));
     assert.ok(completedGreenRun.tiles.some((item) => item.id === greenTwo.id));
-    assert.equal(isCleanMeld(completedGreenRun), true);
+    assert.equal(isPureMeld(completedGreenRun), true);
     assert.equal(completedGreenRun.tiles.length, 7);
   });
 
-  it('en parejas agrega un comodín a juegos limpios largos si el rival levantó el muerto, y prefiere la escalera', () => {
+  it('en parejas agrega un comodín a juegos puros largos si el rival levantó el muerto, y prefiere la escalera', () => {
     const joker = tile('pair-support-joker', null, 0, 'joker');
     const leg = {
       id: 'pair-support-leg',
@@ -2065,7 +2065,7 @@ describe('turnos de la computadora', () => {
     assert.equal(withoutDeadTaken.some((step) => step.melds.some((meld) => meld.tiles.some((item) => item.id === joker.id))), false);
   });
 
-  it('permite completar una canasta limpia de seis fichas con un comodín en parejas', () => {
+  it('permite completar una canasta pura de seis fichas con un comodín en parejas', () => {
     const joker = tile('pair-canasta-joker', null, 0, 'joker');
     const run = {
       id: 'pair-six-run',

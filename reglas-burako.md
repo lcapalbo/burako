@@ -15,13 +15,13 @@ Para bajar una combinación hacen falta al menos 3 fichas:
 - **Pierna**: 3 o más fichas del mismo número, sin importar el color.
 - **Escalera**: 3 o más números consecutivos del mismo color. El #1 puede ir antes del #2 o después del #13; la escalera máxima tiene 14 fichas, del #1 al #13 y otro #1.
 
-Una combinación de 7 fichas o más es una **canasta**: **limpia** si no usa comodín y **sucia** si usa alguno.
+Una combinación de 7 fichas o más es una **canasta**: **pura** si no usa comodín y **impura** si usa alguno.
 
 ## Comodines
 
 - Los **#2** y los comodines especiales pueden sustituir cualquier ficha, sin importar el color.
 - Solo se permite un comodín por combinación. Excepción: una escalera puede incluir un #2 del mismo color como ficha natural y, además, un comodín o un segundo #2 en otra posición.
-- Las fichas bajadas no pueden cambiarse de combinación. Sí se puede reubicar un comodín dentro de la misma combinación. Así, un #2 usado como comodín en una escalera del mismo color puede reubicarse a su posición natural para limpiarla.
+- Las fichas bajadas no pueden cambiarse de combinación. Sí se puede reubicar un comodín dentro de la misma combinación. Así, un #2 usado como comodín en una escalera del mismo color puede reubicarse a su posición natural para volverla pura.
 
 ## Cómo es un turno
 
@@ -50,8 +50,8 @@ Una combinación de 7 fichas o más es una **canasta**: **limpia** si no usa com
 
 | Bono | Puntos |
 | --- | ---: |
-| Canasta limpia | 200 |
-| Canasta sucia | 100 |
+| Canasta pura | 200 |
+| Canasta impura | 100 |
 | Cierre | 100 |
 | Muerto levantado (*) | 100 |
 | Muerto no levantado | -100 |

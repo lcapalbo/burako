@@ -11,7 +11,7 @@ Se corrigieron decisiones tácticas de distintos perfiles de computadora, se aco
 - Se corrigieron secuencias en las que la IA gastaba fichas útiles en la primera extensión disponible en vez de completar —o acercarse a— una canasta. El planificador ahora puede reservar fichas para una extensión de mayor valor, con presupuesto determinista y retorno a la heurística existente si no encuentra un plan.
 - Se mejoró el uso del pozo para priorizar canastas propias ya bajadas, permitir reubicar comodines al extender escaleras y completar tanto la primera como una canasta posterior con fichas del pozo y comodines. Se corrigió también la clasificación de los doses: un `#2` del color de una escalera puede ser natural; en otros colores puede actuar como comodín.
 - El evaluador del pozo compara combinaciones disjuntas, juegos grandes y mejoras de canastas, considera comodines liberados o preservados y penaliza las fichas que quedarían sin aprovechar. Al agotarse el montón, la decisión compara el valor neto de las jugadas con el costo de las fichas que quedarían en el atril; si no resulta rentable, la mano puede terminar normalmente.
-- En manos grandes, Multivac prioriza bajar canastas puras y juegos naturales, puede bajar el tramo central de escaleras largas y evita ensuciar canastas con comodines o doses salvo cuando la jugada permite tomar el muerto o cerrar.
+- En manos grandes, Multivac prioriza bajar canastas puras y juegos naturales, puede bajar el tramo central de escaleras largas y evita volver impuras las canastas con comodines o doses salvo cuando la jugada permite tomar el muerto o cerrar.
 - Se repararon secuencias de cierre que encadenan varias combinaciones y extensiones, incluidas las que usan comodines, sin dejar de considerar escenarios de primera y segunda canasta.
 - Se redujeron cálculos redundantes al puntuar descartes, comparar extensiones, validar jugadas y buscar canastas desde la mano. Las cachés se mantienen dentro de la decisión correspondiente; no se reportaron benchmarks de tiempo para estas optimizaciones.
 
@@ -24,7 +24,7 @@ Se corrigieron decisiones tácticas de distintos perfiles de computadora, se aco
 
 ## Cobertura y verificación registradas
 
-Se agregaron o ajustaron pruebas de regresión para los escenarios concretos de Data, Multivac, Bender y NPC, además de casos de pozos rentables y no rentables, búsqueda en manos grandes, escaleras limpias, uso de comodines y cierres. Las sesiones reportaron ejecuciones exitosas de `npm test` y `npm run build`; algunas también verificaron `git diff --check`. Los conteos de pruebas variaron entre sesiones a medida que se incorporaban más casos.
+Se agregaron o ajustaron pruebas de regresión para los escenarios concretos de Data, Multivac, Bender y NPC, además de casos de pozos rentables y no rentables, búsqueda en manos grandes, escaleras puras, uso de comodines y cierres. Las sesiones reportaron ejecuciones exitosas de `npm test` y `npm run build`; algunas también verificaron `git diff --check`. Los conteos de pruebas variaron entre sesiones a medida que se incorporaron más casos.
 
 ## Decisiones
 

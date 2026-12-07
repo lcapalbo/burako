@@ -5,7 +5,7 @@ import {
   COLORS,
   GameRuleError,
   isCanasta,
-  isCleanMeld,
+  isPureMeld,
   layMeld,
   sortTiles,
   type GameState,
@@ -331,7 +331,7 @@ export function GameTable({
                                 />;
                               })}
                               {canAddSelection && <span className="preview-action-badge" aria-hidden="true">Bajá acá</span>}
-                              {isCanasta(meld) && <strong className="canasta-badge canasta-overlay">{isCleanMeld(meld) ? 'Canasta limpia' : 'Canasta sucia'}</strong>}
+                              {isCanasta(meld) && <strong className="canasta-badge canasta-overlay">{isPureMeld(meld) ? 'Canasta pura' : 'Canasta impura'}</strong>}
                             </div>
                           </div>;
                         })()}

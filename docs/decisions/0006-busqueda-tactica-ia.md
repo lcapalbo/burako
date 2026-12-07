@@ -17,5 +17,5 @@ Las reglas de legalidad siguen perteneciendo al motor del juego. Los resultados 
 
 - Los límites de búsqueda mantienen predecible el costo de cálculo y deben cubrirse con escenarios representativos de manos y pozos grandes.
 - Las regresiones deben verificar tanto la jugada elegida como los casos donde la búsqueda no encuentra una mejora y se conserva el comportamiento de respaldo.
-- Las búsquedas pueden priorizar canastas limpias, juegos naturales, combinaciones disjuntas y la utilidad neta de las fichas; no alteran las reglas funcionales documentadas en [`../../reglas-burako.md`](../../reglas-burako.md).
+- Las búsquedas pueden priorizar canastas puras, juegos naturales, combinaciones disjuntas y la utilidad neta de las fichas; no alteran las reglas funcionales documentadas en [`../../reglas-burako.md`](../../reglas-burako.md).
 - Las optimizaciones mediante memoización deben respetar el alcance de validez de cada resultado y no introducir estado global obsoleto.
