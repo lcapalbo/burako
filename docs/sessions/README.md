@@ -6,4 +6,5 @@ Usá nombres descriptivos, preferentemente con fecha (`AAAA-MM-DD-tema.md`). No 
 
 ## Registro reciente
 
+- [Indicador del muerto, terminología y persistencia compatible (2026-12-07)](./2026-12-07-indicador-muerto-terminologia-persistencia.md)
 - [Mejoras de IA y avatares (2026-12-03 a 2026-12-06)](./2026-12-06-mejoras-ia-y-avatares.md)
