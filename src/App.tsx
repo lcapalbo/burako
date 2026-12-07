@@ -162,6 +162,9 @@ function getTileLocations(state: GameState): Map<string, string> {
   const locations = new Map<string, string>();
   for (const tile of state.stock) locations.set(tile.id, 'stock');
   for (const tile of state.discard) locations.set(tile.id, 'discard');
+  state.deadPiles.forEach((pile, team) => {
+    for (const tile of pile) locations.set(tile.id, `dead-${team}`);
+  });
   for (const player of state.players) {
     for (const tile of player.hand) locations.set(tile.id, `hand-${player.id}`);
   }
@@ -173,6 +176,7 @@ function getTileLocations(state: GameState): Map<string, string> {
 
 function findAnimationElement(zone: string, tileId?: string): HTMLElement | null {
   if (zone === 'stock') return document.querySelector<HTMLElement>('[data-animation-anchor="stock"] .stack-back');
+  if (zone.startsWith('dead-')) return document.querySelector<HTMLElement>(`[data-animation-anchor="${zone}"] .dead-stack`);
   const zones = document.querySelectorAll<HTMLElement>(`[data-animation-zone="${zone}"]`);
   for (const zoneElement of zones) {
     const tileElement = [...zoneElement.querySelectorAll<HTMLElement>('[data-tile-id]')]
@@ -200,9 +204,10 @@ function getTileFlights(previous: GameState, next: GameState, firstId: number, r
     const toZone = nextLocations.get(tileId);
     if (!toZone || fromZone === toZone) continue;
     const isDraw = fromZone === 'stock' && toZone.startsWith('hand-');
+    const isDeadPickup = fromZone.startsWith('dead-') && toZone.startsWith('hand-');
     const isDiscardPickup = fromZone === 'discard' && toZone.startsWith('hand-');
     const isPlay = fromZone.startsWith('hand-') && (toZone.startsWith('meld-') || toZone === 'discard');
-    if (!isDraw && !isDiscardPickup && !isPlay) continue;
+    if (!isDraw && !isDeadPickup && !isDiscardPickup && !isPlay) continue;
 
     const source = findAnimationElement(fromZone, tileId);
     const tile = nextTiles.get(tileId);

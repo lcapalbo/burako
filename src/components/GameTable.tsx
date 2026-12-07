@@ -209,9 +209,7 @@ export function GameTable({
           {([1, 0] as const).map((team) => {
             const teamMelds = meldsForTeam(team);
             const deadTaken = game.players.some((player) => player.team === team && player.deadTaken);
-            const teamName = game.mode === 'pairs'
-              ? team === 1 ? 'Equipo oponente' : 'Tu equipo'
-              : team === 1 ? 'Mesa oponente' : 'Tu mesa';
+            const teamName = team === 1 ? 'Mesa oponente' : 'Tu mesa';
             const canLaySelection = team === 0 && humanTurn && game.phase === 'play' && canLaySelectedMeld;
             const previewMeld = canLaySelection ? layMeld(game, 0, selection).melds.slice(-1)[0] ?? null : null;
             const previewMeldKind = previewMeld?.kind ?? null;
@@ -277,7 +275,14 @@ export function GameTable({
                 <section className={`meld-team ${isTurnTeam ? 'is-turn' : ''}`} data-animation-zone={`meld-${team}`} aria-label={`Juegos de ${teamName}`}>
                   <header className="meld-team-header">
                     <h3 className="meld-team-heading">{teamName}</h3>
-                    <span className={`meld-dead-status ${deadTaken ? 'is-taken' : ''}`}>Muerto {deadTaken ? 'levantado' : 'pendiente'}</span>
+                    <span className={`meld-dead-status ${deadTaken ? 'is-taken' : ''}`}>
+                      <span className="meld-dead-indicator" data-animation-anchor={`dead-${team}`} aria-hidden="true">
+                        {deadTaken
+                          ? <span className="empty-dead" />
+                          : <span className="dead-stack"><i /><i /><i /></span>}
+                      </span>
+                      Muerto {deadTaken ? 'levantado' : 'pendiente'}
+                    </span>
                   </header>
                   {teamMelds.length === 0 && !canLaySelection
                     ? <p className="empty-team-melds">Sin juegos bajados</p>

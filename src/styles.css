@@ -267,11 +267,18 @@ h1 em { color: var(--coral); font-weight: 500; }
 .meld-area { display: contents; }
 .empty-table { align-self: center; margin: 10px 0; color: rgba(230, 239, 226, .64); font-family: Georgia, serif; font-size: 14px; font-style: italic; }
 .meld-team { min-width: 0; min-height: 0; padding-right: clamp(10px, 1.2vw, 16px); }
-.meld-team-header { display: flex; align-items: baseline; justify-content: flex-start; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 0px; }
+.meld-team-header { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 4px 18px; padding-bottom: 0px; margin-bottom: 0px; }
 .meld-team-heading { margin: 0; color: #e3eea2; font-size: 10px; font-weight: 800; }
-.meld-dead-status { color: rgba(230, 239, 226, .7); font-size: 8px; }
+.meld-dead-status { display: inline-flex; align-items: center; gap: 6px; color: rgba(230, 239, 226, .7); font-size: 9px; line-height: 1; }
 .meld-dead-status.is-taken { color: #e7eea5; }
-.empty-team-melds { margin: 0; color: rgba(230, 239, 226, .64); font-size: 9px; font-style: italic; }
+.meld-dead-indicator { display: inline-grid; width: 18px; height: 25px; flex: 0 0 18px; place-items: center; }
+.dead-stack { position: relative; display: block; width: 18px; height: 25px; }
+.dead-stack i { position: absolute; display: block; inset: 0; border: 1px solid #d5e0cb; border-radius: 3px; background: repeating-linear-gradient(135deg, var(--tile-back-light) 0 3px, var(--tile-back-dark) 3px 6px); }
+.dead-stack i:nth-child(1) { transform: translate(-2px, 2px) rotate(-5deg); }
+.dead-stack i:nth-child(2) { transform: translate(1px, 1px) rotate(3deg); }
+.dead-stack i:nth-child(3) { transform: rotate(0); }
+.empty-dead { display: block; width: 16px; height: 22px; border: 1px dashed rgba(255,255,255,.4); border-radius: 3px; }
+.empty-team-melds { margin: 10px 0; color: rgba(230, 239, 226, .64); font-size: 9px; font-style: italic; }
 .meld-games { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 3px 8px; }
 .felt-table.is-minimum-melds .meld-games { gap: 8px 24px; }
 .meld-group { width: fit-content; max-width: 100%; min-width: 0; }
