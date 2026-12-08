@@ -51,12 +51,13 @@ const COMPUTER_MOVE_DELAY_MS = 700;
 const RECENT_TILE_DURATION_MS = 1400;
 const RECENT_DISCARD_DURATION_MS = RECENT_TILE_DURATION_MS * 2;
 const TILE_FLIGHT_DURATION_MS = 560;
+const TILE_FLIGHT_STAGGER_MS = 28;
 const MAX_UNDO_STEPS = 10;
 type GameHistory = { states: GameState[]; cursor: number };
 type DebugGameCollection = { version: 2; games: Record<string, GameState> };
 type TileFlight = {
   id: number;
-  batchId: number;
+  delay: number;
   tile: Tile;
   from: { left: number; top: number; width: number; height: number };
   toZone: string;
@@ -202,7 +203,8 @@ function getTileFlights(previous: GameState, next: GameState, firstId: number, r
   for (const tile of previous.discard) if (!nextTiles.has(tile.id)) nextTiles.set(tile.id, tile);
   for (const player of previous.players) for (const tile of player.hand) if (!nextTiles.has(tile.id)) nextTiles.set(tile.id, tile);
 
-  const flights: TileFlight[] = [];
+  const flights: Omit<TileFlight, 'id' | 'delay'>[] = [];
+  const deadPickupFlights: Omit<TileFlight, 'id' | 'delay'>[] = [];
   for (const [tileId, fromZone] of previousLocations) {
     const toZone = nextLocations.get(tileId);
     if (!toZone || fromZone === toZone) continue;
@@ -217,16 +219,29 @@ function getTileFlights(previous: GameState, next: GameState, firstId: number, r
     if (!source || !tile) continue;
     const rect = source.getBoundingClientRect();
     const destinationPlayer = toZone.startsWith('hand-') ? Number(toZone.slice('hand-'.length)) : null;
-    flights.push({
-      id: firstId + flights.length,
-      batchId: firstId,
+    const flight = {
       tile,
       from: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
       toZone,
       faceDown: destinationPlayer !== null && destinationPlayer !== 0 && !revealAllHands,
-    });
+    };
+    (isDeadPickup ? deadPickupFlights : flights).push(flight);
   }
-  return flights;
+  const deadPickupDelay = flights.length > 0
+    ? TILE_FLIGHT_DURATION_MS + (flights.length - 1) * TILE_FLIGHT_STAGGER_MS
+    : 0;
+  return [
+    ...flights.map((flight, index) => ({
+      ...flight,
+      id: firstId + index,
+      delay: index * TILE_FLIGHT_STAGGER_MS,
+    })),
+    ...deadPickupFlights.map((flight, index) => ({
+      ...flight,
+      id: firstId + flights.length + index,
+      delay: deadPickupDelay + index * TILE_FLIGHT_STAGGER_MS,
+    })),
+  ];
 }
 
 export default function App() {
@@ -270,6 +285,7 @@ export default function App() {
   const nextTileFlightIdRef = useRef(0);
   const tileFlightNodesRef = useRef(new Map<number, HTMLElement>());
   const startedTileFlightsRef = useRef(new Set<number>());
+  const tileFlightStartTimersRef = useRef(new Map<number, number>());
   const tileFlightTimersRef = useRef(new Map<number, number>());
   const gameHistoryRef = useRef<GameHistory>(game ? { states: [game], cursor: 0 } : { states: [], cursor: -1 });
   const [computerTurnResumeToken, setComputerTurnResumeToken] = useState(0);
@@ -424,6 +440,8 @@ export default function App() {
       componentMountedRef.current = false;
       computerTurnIdRef.current += 1;
       if (computerTimerRef.current !== null) window.clearTimeout(computerTimerRef.current);
+      for (const timer of tileFlightStartTimersRef.current.values()) window.clearTimeout(timer);
+      tileFlightStartTimersRef.current.clear();
       for (const timer of tileFlightTimersRef.current.values()) window.clearTimeout(timer);
       tileFlightTimersRef.current.clear();
       computerWaitResolverRef.current?.();
@@ -507,10 +525,13 @@ export default function App() {
       }
       startedTileFlightsRef.current.add(flight.id);
       let completed = false;
-      const delay = (flight.id - flight.batchId) * 28;
+      const { delay } = flight;
       const finishFlight = () => {
         if (completed) return;
         completed = true;
+        const startTimer = tileFlightStartTimersRef.current.get(flight.id);
+        if (startTimer !== undefined) window.clearTimeout(startTimer);
+        tileFlightStartTimersRef.current.delete(flight.id);
         const timer = tileFlightTimersRef.current.get(flight.id);
         if (timer !== undefined) window.clearTimeout(timer);
         tileFlightTimersRef.current.delete(flight.id);
@@ -529,6 +550,13 @@ export default function App() {
       });
       animation.onfinish = finishFlight;
       animation.oncancel = finishFlight;
+      if (delay > 0) {
+        const startTimer = window.setTimeout(() => {
+          element.style.visibility = 'visible';
+          tileFlightStartTimersRef.current.delete(flight.id);
+        }, delay);
+        tileFlightStartTimersRef.current.set(flight.id, startTimer);
+      }
       const timer = window.setTimeout(finishFlight, TILE_FLIGHT_DURATION_MS + delay + 100);
       tileFlightTimersRef.current.set(flight.id, timer);
     }
@@ -922,7 +950,13 @@ export default function App() {
             if (element) tileFlightNodesRef.current.set(flight.id, element);
             else tileFlightNodesRef.current.delete(flight.id);
           }}
-          style={{ left: flight.from.left, top: flight.from.top, width: flight.from.width, height: flight.from.height }}
+          style={{
+            left: flight.from.left,
+            top: flight.from.top,
+            width: flight.from.width,
+            height: flight.from.height,
+            visibility: flight.delay > 0 ? 'hidden' : undefined,
+          }}
         >{flight.faceDown
           ? <span className="tile-flight-back" />
           : <TileFace tile={flight.tile} className="tile-flight-face" />}</span>)}
