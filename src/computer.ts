@@ -1840,6 +1840,8 @@ export function runComputerTurnSteps(
             !canRelocateRunWildcard(meld, tile, candidateMeld)
             && !supportsCanastaWithWild()
             && !canKeepPairsRunWithWild(next, candidate, meld.id)
+            && !canTakeDeadAfterThisMeld()
+            && !closesRoundAfterThisMeld()
           ) continue;
           if (
             actionIsWild

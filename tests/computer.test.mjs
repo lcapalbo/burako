@@ -2330,6 +2330,91 @@ describe('turnos de la computadora', () => {
     assert.equal(steps[0].players[1].hand.length, dead.length);
   });
 
+  it('en parejas extiende con comodín extremo cuando eso permite tomar el muerto directamente', () => {
+    const yellowSeven = tile('computer-pairs-dead-yellow-seven', 'yellow', 7);
+    const run = {
+      id: 'computer-pairs-dead-wild-run',
+      kind: 'run',
+      tiles: [
+        tile('computer-pairs-dead-red-two', 'red', 2),
+        tile('computer-pairs-dead-yellow-five', 'yellow', 5),
+        tile('computer-pairs-dead-yellow-six', 'yellow', 6),
+      ],
+      team: 1,
+    };
+    const dead = Array.from({ length: 11 }, (_, index) =>
+      tile(`computer-pairs-dead-pile-${index}`, 'blue', index + 3));
+    const initial = computerState({
+      hand: [
+        yellowSeven,
+        ...['red', 'blue', 'green'].map((color) =>
+          tile(`computer-pairs-dead-eight-${color}`, color, 8)),
+      ],
+      melds: [run],
+      deadPiles: [[], dead],
+      phase: 'play',
+      mode: 'pairs',
+    });
+    const state = {
+      ...initial,
+      players: initial.players.map((player) => player.id === 1
+        ? { ...player, aiProfileId: 'data' }
+        : player),
+    };
+    const steps = runComputerTurnSteps(
+      state,
+      AI_PROFILES.find((profile) => profile.id === 'data').preferences,
+      () => 0,
+    );
+    const deadTakingStep = steps.find((step) => step.players[1].deadTaken);
+
+    assert.ok(deadTakingStep);
+    assert.equal(deadTakingStep.players[1].indirectDead, false);
+    assert.ok(deadTakingStep.melds.find((meld) => meld.id === run.id).tiles.some((item) => item.id === yellowSeven.id));
+  });
+
+  it('en parejas extiende con comodín extremo cuando eso permite cerrar', () => {
+    const yellowSeven = tile('computer-pairs-close-yellow-seven', 'yellow', 7);
+    const run = {
+      id: 'computer-pairs-close-wild-run',
+      kind: 'run',
+      tiles: [
+        tile('computer-pairs-close-red-two', 'red', 2),
+        tile('computer-pairs-close-yellow-five', 'yellow', 5),
+        tile('computer-pairs-close-yellow-six', 'yellow', 6),
+      ],
+      team: 1,
+    };
+    const canasta = {
+      id: 'computer-pairs-close-canasta',
+      kind: 'leg',
+      tiles: Array.from({ length: 7 }, (_, index) =>
+        tile(`computer-pairs-close-canasta-${index}`, ['red', 'blue', 'green', 'yellow'][index % 4], 13)),
+      team: 1,
+    };
+    const initial = computerState({
+      hand: [yellowSeven, tile('computer-pairs-close-green-one', 'green', 1)],
+      melds: [run, canasta],
+      deadTaken: true,
+      phase: 'play',
+      mode: 'pairs',
+    });
+    const state = {
+      ...initial,
+      players: initial.players.map((player) => player.id === 1
+        ? { ...player, aiProfileId: 'data' }
+        : player),
+    };
+    const next = runComputerTurn(
+      state,
+      AI_PROFILES.find((profile) => profile.id === 'data').preferences,
+      () => 0,
+    );
+
+    assert.equal(next.phase, 'round-over');
+    assert.ok(next.melds.find((meld) => meld.id === run.id).tiles.some((item) => item.id === yellowSeven.id));
+  });
+
   it('encadena varias combinaciones con comodín para tomar directamente el muerto ignorando layMeldProbability y retencion de juegos', () => {
     const dead = Array.from({ length: 11 }, (_, index) => tile(`computer-sequence-dead-${index}`, 'yellow', index + 3));
     const twelveLeg = {
