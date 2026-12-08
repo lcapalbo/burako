@@ -292,6 +292,8 @@ export default function App() {
   const debugActionsRef = useRef<{
     undo: () => boolean;
     redo: () => boolean;
+    getState: () => void;
+    setState: (state: string | GameState) => void;
     resumeComputerTurn: () => void;
     saveGame: (name: string) => void;
     restoreGame: (name: string) => boolean;
@@ -300,6 +302,8 @@ export default function App() {
   }>({
     undo: () => false,
     redo: () => false,
+    getState: () => {},
+    setState: () => {},
     resumeComputerTurn: () => {},
     saveGame: () => {},
     restoreGame: () => false,
@@ -393,6 +397,42 @@ export default function App() {
     setError('');
     return true;
   };
+  const setDebugGameState = (input: string | GameState) => {
+    let value: unknown;
+    try {
+      value = JSON.parse(typeof input === 'string' ? input : JSON.stringify(input));
+    } catch {
+      throw new Error('El estado de la partida no contiene JSON válido.');
+    }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error('El estado de la partida tiene un formato inválido.');
+    }
+    const candidate = value as Partial<GameState>;
+    const playerCount = Array.isArray(candidate.players) ? candidate.players.length : 0;
+    if ((playerCount !== 2 && playerCount !== 4)
+      || !Array.isArray(candidate.players?.[0]?.hand)) {
+      throw new Error('El estado de la partida debe tener dos o cuatro jugadores con atriles válidos.');
+    }
+    const mode = candidate.mode ?? (playerCount === 4 ? 'pairs' : 'individual');
+    if ((mode !== 'individual' && mode !== 'pairs') || (mode === 'pairs') !== (playerCount === 4)) {
+      throw new Error('El modo del estado de la partida no coincide con la cantidad de jugadores.');
+    }
+    const state = { ...candidate, mode } as GameState;
+    cancelComputerTurn();
+    pauseComputerTurnRef.current = false;
+    resetGameHistory(state);
+    humanHandOrderRef.current = state.players[0].hand.map((tile) => tile.id);
+    setGameMode(mode);
+    setGame(state);
+    setSelection([]);
+    setRecentlyChangedTileIds([]);
+    setRecentlyDiscardedTileIds([]);
+    setTileFlights([]);
+    setRecentTileDuration(RECENT_TILE_DURATION_MS);
+    setHandSortMode('original');
+    setSortMenuOpen(false);
+    setError('');
+  };
   const deleteSavedDebugGame = (name: string): boolean => {
     const normalizedName = getDebugGameName(name);
     const collection = readDebugGames();
@@ -407,6 +447,8 @@ export default function App() {
   debugActionsRef.current = {
     undo: undoGame,
     redo: redoGame,
+    getState: () => console.log(JSON.stringify(game)),
+    setState: setDebugGameState,
     resumeComputerTurn,
     saveGame: saveDebugGame,
     restoreGame: restoreDebugGame,
@@ -418,6 +460,8 @@ export default function App() {
     const helper: BurakoDebugHelper = {
       enableLogging: () => setGameDebugEnabled(true),
       disableLogging: () => setGameDebugEnabled(false),
+      getState: () => debugActionsRef.current.getState(),
+      setState: (state) => debugActionsRef.current.setState(state),
       revealHands: () => setRevealHandsForDebug(true),
       hideHands: () => setRevealHandsForDebug(false),
       undo: () => debugActionsRef.current.undo(),

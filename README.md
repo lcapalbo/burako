@@ -96,6 +96,16 @@ window.burakoDebug.hideHands()
 
 Los errores se registran siempre con el mensaje y el estado completo de la partida.
 
+Para inspeccionar el estado actual en la consola o reemplazarlo desde un objeto o un JSON:
+
+```js
+window.burakoDebug.getState()
+window.burakoDebug.setState(gameStateObject)
+window.burakoDebug.setState(jsonString)
+```
+
+`getState()` imprime únicamente el JSON del estado actual para poder copiarlo y reutilizarlo con `setState()`. Este último cancela el turno de la computadora y reinicia el historial de deshacer/rehacer. El estado debe incluir dos o cuatro jugadores con atriles; si se omite `mode`, se deduce de la cantidad de jugadores.
+
 El helper también permite recorrer hasta diez turnos anteriores y rehacerlos:
 
 ```js

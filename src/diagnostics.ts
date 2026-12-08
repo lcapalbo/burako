@@ -3,6 +3,8 @@ import type { GameState } from './game';
 export type BurakoDebugHelper = {
   enableLogging(): void;
   disableLogging(): void;
+  getState(): void;
+  setState(state: string | GameState): void;
   revealHands(): void;
   hideHands(): void;
   undo(): boolean;
