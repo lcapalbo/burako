@@ -38,6 +38,7 @@ const MIN_DISCARD_MELD_VALUE = 15;
 const MIN_DISCARD_MELD_ADVANTAGE = 5;
 const MIN_DISCARD_PLAN_ADVANTAGE = 20;
 const DISCARD_TILE_PICKUP_COST = 6;
+const UNUSED_DISCARD_TILE_ADDITIONAL_PENALTY = 4;
 const RELEASED_JOKER_VALUE = 50;
 const DISCARD_JOKER_VALUE = 50;
 const DISCARD_WILD_TWO_VALUE = 20;
@@ -502,10 +503,26 @@ function getDiscardMeldValue(
   tiles: Tile[],
   kind: Meld['kind'],
   preferences: AiPreferences,
+  target: GameState['target'],
+  hasCanastaBeforeLift: boolean,
 ): number {
   const value = getMeldValue(tiles, preferences, kind);
-  if (tiles.length < 7 || !isPureMeld({ id: 'discard-evaluation', kind, tiles, team: 0 })) return value;
-  return value + 100;
+  if (tiles.length < 7) return value;
+  const canasta = { id: 'discard-evaluation', kind, tiles, team: 0 };
+  return value - 100 + getDiscardCanastaBonus(canasta, target, hasCanastaBeforeLift);
+}
+
+function getDiscardCanastaBonus(
+  meld: Meld,
+  target: GameState['target'],
+  hasCanastaBeforeLift: boolean,
+): number {
+  if (!isCanasta(meld)) return 0;
+  const canastaBonus = target === 'cut'
+    ? hasCanastaBeforeLift ? 0 : 100
+    : hasCanastaBeforeLift ? 100 : 200;
+  const pureCanastaBonus = target !== 'cut' && isPureMeld(meld) ? 100 : 0;
+  return canastaBonus + pureCanastaBonus;
 }
 
 function collectDiscardMeldCandidates(
@@ -514,6 +531,8 @@ function collectDiscardMeldCandidates(
   handTileIds: Set<string>,
   preferences: AiPreferences,
   maxNodes: number,
+  target: GameState['target'],
+  hasCanastaBeforeLift: boolean,
 ): DiscardMeldCandidate[] {
   const tileIndexes = new Map(tiles.map((tile, index) => [tile.id, index]));
   const candidates = new Map<string, DiscardMeldCandidate>();
@@ -541,7 +560,7 @@ function collectDiscardMeldCandidates(
           candidates.set(mask.toString(), {
             mask,
             tileIds: selected.map((tile) => tile.id),
-            value: getDiscardMeldValue(selected, kind, preferences),
+            value: getDiscardMeldValue(selected, kind, preferences, target, hasCanastaBeforeLift),
             usesDiscard,
             usesHand: selected.some((tile) => handTileIds.has(tile.id)),
           });
@@ -589,6 +608,7 @@ function getUnusedDiscardCost(
   discard: Tile[],
   availableTiles: Tile[],
   usedTileIds: Set<string>,
+  additionalUnusedTilePenalty = 0,
 ): number {
   const remainingTiles = availableTiles.filter((tile) => !usedTileIds.has(tile.id));
   let cost = 0;
@@ -596,6 +616,7 @@ function getUnusedDiscardCost(
   for (const tile of discard) {
     if (usedTileIds.has(tile.id)) continue;
     if (isWild(tile)) {
+      cost += additionalUnusedTilePenalty;
       cost -= tile.kind === 'joker' ? UNUSED_DISCARD_JOKER_VALUE : UNUSED_DISCARD_TWO_VALUE;
       continue;
     }
@@ -606,11 +627,11 @@ function getUnusedDiscardCost(
       compatiblePartners += 1;
       if (compatiblePartners >= 2) break;
     }
-    cost += compatiblePartners >= 2
+    cost += (compatiblePartners >= 2
       ? SUPPORTED_DISCARD_TILE_PENALTY
       : compatiblePartners === 1
         ? WEAKLY_SUPPORTED_DISCARD_TILE_PENALTY
-        : UNSUPPORTED_DISCARD_TILE_PENALTY;
+        : UNSUPPORTED_DISCARD_TILE_PENALTY) + additionalUnusedTilePenalty;
   }
 
   return cost;
@@ -666,6 +687,7 @@ function getBestDiscardMeldPlanValue(
   availableTiles: Tile[],
   discard: Tile[],
   requireDiscardTile: boolean,
+  additionalUnusedTilePenalty = 0,
 ): number {
   const orderedCandidates = [...candidates].sort(compareDiscardMeldCandidates);
   const anchors = requireDiscardTile
@@ -687,7 +709,7 @@ function getBestDiscardMeldPlanValue(
     }
 
     if (requireDiscardTile) {
-      value -= getUnusedDiscardCost(discard, availableTiles, usedTileIds);
+      value -= getUnusedDiscardCost(discard, availableTiles, usedTileIds, additionalUnusedTilePenalty);
     }
     bestValue = Math.max(bestValue, value);
   }
@@ -696,11 +718,15 @@ function getBestDiscardMeldPlanValue(
 }
 
 function evaluateDiscardPile(
+  state: GameState,
+  playerId: number,
   hand: Tile[],
   discardTiles: Tile[],
   allDiscardTiles: Tile[],
   preferences: AiPreferences,
 ): number {
+  const team = state.players[playerId].team;
+  const hasCanasta = state.melds.some((meld) => meld.team === team && isCanasta(meld));
   const discardTileIds = new Set(discardTiles.map((tile) => tile.id));
   const handTileIds = new Set(hand.map((tile) => tile.id));
   const liftedTiles = [...hand, ...discardTiles];
@@ -710,6 +736,8 @@ function evaluateDiscardPile(
     handTileIds,
     preferences,
     MAX_DISCARD_EVALUATION_NODES - MAX_DISCARD_BASELINE_EVALUATION_NODES,
+    state.target,
+    hasCanasta,
   );
   const handCandidates = collectDiscardMeldCandidates(
     hand,
@@ -717,15 +745,19 @@ function evaluateDiscardPile(
     handTileIds,
     preferences,
     MAX_DISCARD_BASELINE_EVALUATION_NODES,
+    state.target,
+    hasCanasta,
   );
   const liftedValue = getBestDiscardMeldPlanValue(
     liftedCandidates,
     liftedTiles,
     allDiscardTiles,
     true,
+    state.target === 'cut' && hasCanasta ? UNUSED_DISCARD_TILE_ADDITIONAL_PENALTY : 0,
   );
   const handValue = getBestDiscardMeldPlanValue(handCandidates, hand, [], false);
-  const canReleaseJoker = hand.some(isWild)
+  const canReleaseJoker = (state.target !== 'cut' || !hasCanasta)
+    && hand.some(isWild)
     && canFormCanastaFromHand(hand)
     && !hasPureCanasta(hand)
     && hasPureCanasta(liftedTiles, discardTileIds, handTileIds);
@@ -758,6 +790,8 @@ function evaluateEmptyStockDiscardPile(
     handIds,
     preferences,
     MAX_DISCARD_EVALUATION_NODES,
+    state.target,
+    hasCanastaBeforeLift,
   ).flatMap((candidate) => {
     const tiles = candidate.tileIds
       .map((tileId) => tilesById.get(tileId))
@@ -778,12 +812,12 @@ function evaluateEmptyStockDiscardPile(
       sum + tilePoints(tile) * (handIds.has(tile.id) ? 2 : 1), 0);
     return [{
       ...candidate,
-      value: value + (isCanasta(meld) ? isPureMeld(meld) ? 200 : 100 : 0),
+      value: value + getDiscardCanastaBonus(meld, state.target, hasCanastaBeforeLift),
       isCanasta: isCanasta(meld),
     }];
   });
   const orderedCandidates = [...candidates].sort(compareDiscardMeldCandidates);
-  const existingMeldPoints = hasCanastaBeforeLift
+  const existingMeldPoints = state.target === 'cut' || hasCanastaBeforeLift
     ? 0
     : state.melds
       .filter((meld) => meld.team === state.players[playerId].team)
@@ -806,7 +840,8 @@ function evaluateEmptyStockDiscardPile(
     if (!hasCanastaBeforeLift && !anchor?.isCanasta) return Number.NEGATIVE_INFINITY;
     const unusedDiscardPoints = discard
       .filter((tile) => !usedTileIds.has(tile.id))
-      .reduce((sum, tile) => sum + tilePoints(tile), 0);
+      .reduce((sum, tile) => sum + tilePoints(tile)
+        + (state.target === 'cut' && hasCanastaBeforeLift ? UNUSED_DISCARD_TILE_ADDITIONAL_PENALTY : 0), 0);
     return value + existingMeldPoints - unusedDiscardPoints;
   };
 
@@ -1490,7 +1525,7 @@ export function runComputerTurnSteps(
     && !shouldAvoidDiscardPile
     && !hasImmediateLiftReason
     && next.discard.length >= 5
-    ? evaluateDiscardPile(hand, discardTiles, next.discard, preferences)
+    ? evaluateDiscardPile(next, playerId, hand, discardTiles, next.discard, preferences)
     : Number.NEGATIVE_INFINITY;
   const canLiftForMeldPotential = discardPlanAdvantage >= MIN_DISCARD_PLAN_ADVANTAGE;
   const handMeldPlan = canEvaluateDiscard && liftedForDead

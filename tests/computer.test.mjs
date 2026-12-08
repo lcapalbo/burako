@@ -7,8 +7,8 @@ import { chooseDiscard, findBestMeld, runComputerTurn, runComputerTurnSteps } fr
 const tile = (id, color, value, kind = 'number') => ({ id, color, value, kind });
 const createGame = (target = 2000, random = Math.random, scores = [0, 0], round = 1, starter = 0, mode = 'individual') =>
   createGameWithRandomStarter(target, random, scores, round, starter, undefined, mode);
-const computerState = ({ hand, melds = [], stock = [], discard = [], deadTaken = false, deadPiles = [[], []], opponentHand, opponentDeadTaken = false, phase = 'draw', restrictedDiscardTileId = null, mode = 'individual' }) => {
-  const initial = createGame(2000, () => 0.5, [0, 0], 1, 0, mode);
+const computerState = ({ hand, melds = [], stock = [], discard = [], deadTaken = false, deadPiles = [[], []], opponentHand, opponentDeadTaken = false, phase = 'draw', restrictedDiscardTileId = null, mode = 'individual', target = 2000 }) => {
+  const initial = createGame(target, () => 0.5, [0, 0], 1, 0, mode);
   const players = [...initial.players];
   players[1] = { ...players[1], hand, deadTaken };
   players[0] = { ...players[0], hand: opponentHand ?? players[0].hand, deadTaken: opponentDeadTaken };
@@ -959,6 +959,89 @@ describe('turnos de la computadora', () => {
     assert.equal(steps[0].players[1].hand.length, hand.length + discard.length);
   });
 
+  it('valora la primera canasta y las canastas adicionales según el objetivo de partida', () => {
+    const existingCanasta = {
+      id: 'pile-evaluation-existing-canasta',
+      kind: 'leg',
+      team: 1,
+      tiles: Array.from({ length: 7 }, (_, index) =>
+        tile(`pile-evaluation-existing-${index}`, ['red', 'blue', 'green', 'yellow'][index % 4], 13)),
+    };
+    const hand = [
+      tile('pile-evaluation-hand-red-eight', 'red', 8),
+      tile('pile-evaluation-hand-blue-eight', 'blue', 8),
+      tile('pile-evaluation-hand-green-eight', 'green', 8),
+      tile('pile-evaluation-hand-yellow-eight', 'yellow', 8),
+      tile('pile-evaluation-hand-red-one', 'red', 1),
+      tile('pile-evaluation-hand-blue-four', 'blue', 4),
+      tile('pile-evaluation-hand-green-ten', 'green', 10),
+      tile('pile-evaluation-hand-yellow-thirteen', 'yellow', 13),
+    ];
+    const discard = [
+      tile('pile-evaluation-discard-red-eight', 'red', 8),
+      tile('pile-evaluation-discard-blue-eight', 'blue', 8),
+      tile('pile-evaluation-discard-green-eight', 'green', 8),
+      tile('pile-evaluation-discard-red-three', 'red', 3),
+      tile('pile-evaluation-discard-blue-six', 'blue', 6),
+      tile('pile-evaluation-discard-green-twelve', 'green', 12),
+      tile('pile-evaluation-discard-yellow-one', 'yellow', 1),
+      tile('pile-evaluation-discard-red-five', 'red', 5),
+    ];
+    const decide = (target, hasCanasta) => {
+      const state = computerState({
+        hand,
+        melds: hasCanasta ? [existingCanasta] : [],
+        discard,
+        stock: [tile(`pile-evaluation-stock-${target}-${hasCanasta}`, 'yellow', 9)],
+        target,
+      });
+      return runComputerTurnSteps(state, DEFAULT_AI_PREFERENCES, () => 0);
+    };
+
+    const pointsWithoutCanasta = decide(2000, false);
+    const pointsWithCanasta = decide(2000, true);
+    const cutWithoutCanasta = decide('cut', false);
+    const cutWithCanasta = decide('cut', true);
+
+    assert.equal(pointsWithoutCanasta[0].discard.length, 0);
+    assert.equal(pointsWithCanasta[0].discard.length, 0);
+    assert.equal(cutWithoutCanasta[0].discard.length, 0);
+    assert.equal(cutWithCanasta[0].discard.length, discard.length);
+  });
+
+  it('penaliza en partidas por corte las fichas del pozo que no puede aprovechar', () => {
+    const existingCanasta = {
+      id: 'cut-pile-unused-existing-canasta',
+      kind: 'leg',
+      team: 1,
+      tiles: Array.from({ length: 7 }, (_, index) =>
+        tile(`cut-pile-unused-existing-${index}`, ['red', 'blue', 'green', 'yellow'][index % 4], 13)),
+    };
+    const hand = [tile('cut-pile-unused-hand-seven', 'red', 7)];
+    const discard = [
+      tile('cut-pile-unused-blue-seven', 'blue', 7),
+      tile('cut-pile-unused-green-seven', 'green', 7),
+      ...['red', 'blue', 'green'].map((color) => tile(`cut-pile-unused-${color}-four`, color, 4)),
+      ...['red', 'blue', 'green'].map((color) => tile(`cut-pile-unused-${color}-ten`, color, 10)),
+      tile('cut-pile-unused-yellow-one', 'yellow', 1),
+      tile('cut-pile-unused-yellow-twelve', 'yellow', 12),
+    ];
+    const decide = (target) => runComputerTurnSteps(computerState({
+      hand,
+      melds: [existingCanasta],
+      discard,
+      stock: [tile(`cut-pile-unused-stock-${target}`, 'yellow', 9)],
+      deadPiles: [[], []],
+      target,
+    }), DEFAULT_AI_PREFERENCES, () => 0);
+
+    const points = decide(2000);
+    const cut = decide('cut');
+
+    assert.equal(points[0].discard.length, 0);
+    assert.equal(cut[0].discard.length, discard.length);
+  });
+
   it('roba del montón si una ficha del pozo completaría juego pero no reúne cinco fichas', () => {
     const hand = [tile('computer-green-9', 'green', 9), tile('computer-green-7', 'green', 7), tile('computer-red-7', 'red', 7)];
     const topDiscard = tile('computer-green-8-discard', 'green', 8);
@@ -974,7 +1057,7 @@ describe('turnos de la computadora', () => {
     assert.ok(next.discard.some((item) => item.id === topDiscard.id));
   });
 
-  it('roba del montón si un pozo largo agrega más fichas de las que justifica el juego', () => {
+  it('levanta un pozo largo que permite formar una primera canasta', () => {
     const hand = [
       tile('computer-run-five', 'green', 5),
       tile('computer-run-eight', 'green', 8),
@@ -984,6 +1067,33 @@ describe('turnos de la computadora', () => {
     ];
     const discard = [
       ...Array.from({ length: 17 }, (_, index) => tile(`computer-top-twenty-old-${index}`, ['red', 'blue', 'green', 'yellow'][index % 4], (index % 13) + 1)),
+      tile('computer-run-six-discard', 'green', 6),
+      tile('computer-run-eight-discard-one', 'red', 8),
+      tile('computer-run-eight-discard-two', 'blue', 8),
+    ];
+    const state = computerState({ hand, discard, stock: [tile('computer-ten-stock', 'red', 10)] });
+
+    const steps = runComputerTurnSteps(state, DEFAULT_AI_PREFERENCES, () => 0);
+
+    assert.equal(steps[0].discard.length, 0);
+    assert.ok(steps.some((step) => step.melds.some((meld) =>
+      meld.team === 1 && isCanasta(meld))));
+  });
+
+  it('roba del montón si un pozo largo agrega más fichas de las que justifica el juego', () => {
+    const hand = [
+      tile('computer-run-five', 'green', 5),
+      tile('computer-run-eight', 'green', 8),
+      tile('computer-unrelated-one', 'blue', 1),
+      tile('computer-unrelated-eleven', 'red', 11),
+      tile('computer-unrelated-four', 'yellow', 4),
+    ];
+    const discard = [
+      ...Array.from({ length: 17 }, (_, index) => tile(
+        `computer-top-twenty-old-${index}`,
+        index === 2 ? 'red' : ['red', 'blue', 'green', 'yellow'][index % 4],
+        (index % 13) + 1,
+      )),
       tile('computer-run-six-discard', 'green', 6),
       tile('computer-run-eight-discard-one', 'red', 8),
       tile('computer-run-eight-discard-two', 'blue', 8),
