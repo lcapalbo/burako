@@ -25,11 +25,13 @@
 	"search.exclude": {
 		"**/node_modules": true,
 		"**/.test-build": true,
-		"**/dist": true
+		"**/dist": true,
+		"**/.vite": true
 	},
 	"files.exclude": {
 		"**/dist": true,
 		"**/.test-build": true,
-		"**/node_modules": true
+		"**/node_modules": true,
+		"**/.vite": true
 	}
 }
