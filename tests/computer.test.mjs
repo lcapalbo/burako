@@ -1761,6 +1761,49 @@ describe('turnos de la computadora', () => {
     assert.equal(sixLeg.tiles.some((item) => item.id === 'yellow-6-1'), false);
   });
 
+  it('tras levantar el pozo en parejas, extiende en bloque una escalera con comodín intermedio', () => {
+    const wildTwo = tile('data-pairs-run-red-two', 'red', 2);
+    const yellowFive = tile('data-pairs-run-yellow-five', 'yellow', 5);
+    const yellowSix = tile('data-pairs-run-yellow-six', 'yellow', 6);
+    const yellowSeven = tile('data-pairs-run-yellow-seven', 'yellow', 7);
+    const yellowNine = tile('data-pairs-run-yellow-nine', 'yellow', 9);
+    const yellowFour = tile('data-pairs-run-yellow-four', 'yellow', 4);
+    const yellowRun = {
+      id: 'data-pairs-run-with-wild',
+      kind: 'run',
+      tiles: [wildTwo, yellowFive, yellowSix],
+      team: 1,
+    };
+    const initial = computerState({
+      hand: [
+        yellowNine,
+        tile('data-pairs-run-green-one', 'green', 1),
+        tile('data-pairs-run-yellow-one', 'yellow', 1),
+      ],
+      melds: [yellowRun],
+      stock: [tile('data-pairs-run-stock', 'blue', 8)],
+      discard: [yellowSeven, yellowFour],
+      mode: 'pairs',
+    });
+    const state = {
+      ...initial,
+      players: initial.players.map((player) => player.id === 1
+        ? { ...player, name: 'Data', aiProfileId: 'data' }
+        : player),
+    };
+    const dataProfile = AI_PROFILES.find((profile) => profile.id === 'data');
+    const steps = runComputerTurnSteps(state, dataProfile.preferences, () => 0);
+    const next = steps.at(-1);
+    const extendedRun = next.melds.find((meld) => meld.id === yellowRun.id);
+
+    assert.equal(steps[0].phase, 'play');
+    assert.equal(steps[0].players[1].hand.some((item) => item.id === yellowFour.id), true);
+    assert.ok(extendedRun.tiles.some((item) => item.id === yellowFour.id));
+    assert.ok(extendedRun.tiles.some((item) => item.id === yellowSeven.id));
+    assert.ok(extendedRun.tiles.some((item) => item.id === yellowNine.id));
+    assert.equal(extendedRun.tiles.length, 6);
+  });
+
   it('tras robar del pozo, Data acerca la escalera a canasta aunque aún no pueda completarla', () => {
     const sixLeg = {
       id: 'canasta-plan-fallback-six-leg',

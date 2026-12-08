@@ -1309,7 +1309,11 @@ function findBestMeldExtensionPlan(
         && (current.phase === 'round-over'
           || current.phase === 'match-over'
           || (current.players[playerId].hand.length <= 1 && meldActionClosesRound(current, playerId)));
-      if (addedTileIds.length > 0 && (!requireRoundClose || closesRound)) {
+      if (
+        addedTileIds.length > 0
+        && (!requireRoundClose || closesRound)
+        && canKeepPairsRunWithWild(state, current, meld.id)
+      ) {
         const plan = {
           meldId: meld.id,
           kind: meld.kind,
@@ -1337,7 +1341,6 @@ function findBestMeldExtensionPlan(
         if (
           !candidate
           || leavesOnlyRestrictedTile(candidate, playerId)
-          || !canKeepPairsRunWithWild(current, candidate, meld.id)
         ) continue;
 
         search(candidate, [...addedTileIds, tile.id]);
@@ -1918,8 +1921,9 @@ export function runComputerTurnSteps(
         );
       }
       if (plannedMeldExtension) {
-        const plannedMeld = nonCanastaMelds.find((meld) => meld.id === plannedMeldExtension?.meldId);
-        const plannedTileId = plannedMeldExtension.tileIds[0];
+        const extensionPlan = plannedMeldExtension;
+        const plannedMeld = nonCanastaMelds.find((meld) => meld.id === extensionPlan.meldId);
+        const plannedTileId = extensionPlan.tileIds[0];
         const didExtend = plannedMeld && plannedTileId
           ? extendMelds(
             [plannedMeld],
@@ -1929,12 +1933,43 @@ export function runComputerTurnSteps(
           )
           : false;
         if (didExtend) {
-          plannedMeldExtension.tileIds.shift();
-          if (plannedMeldExtension.tileIds.length === 0) plannedMeldExtension = null;
+          extensionPlan.tileIds.shift();
+          if (extensionPlan.tileIds.length === 0) plannedMeldExtension = null;
+          continue;
+        }
+        const batchExtension = plannedMeld
+          && extensionPlan.tileIds.length > 1
+          && next.mode === 'pairs'
+          && plannedMeld.kind === 'run'
+          && plannedMeld.tiles.some(isWild)
+          ? tryRuleAction(() => addToMeld(
+            next,
+            playerId,
+            plannedMeld.id,
+            extensionPlan.tileIds,
+          ))
+          : null;
+        if (
+          plannedMeld
+          && batchExtension
+          && !leavesOnlyRestrictedTile(batchExtension, playerId)
+          && canKeepPairsRunWithWild(next, batchExtension, plannedMeld.id)
+        ) {
+          next = batchExtension;
+          steps.push(next);
+          logGameDebug('computer:meld-decision', {
+            action: 'agregar-a-escalera-en-bloque',
+            meldId: plannedMeld.id,
+            tileIds: extensionPlan.tileIds,
+          });
+          logGameDebug('computer:step-applied', {
+            action: 'agregar-a-escalera-en-bloque',
+            state: summarizeGameState(next),
+          });
           continue;
         }
         if (plannedMeld && shouldPreservePureRun(plannedMeld)) {
-          for (const tileId of plannedMeldExtension.tileIds) reservedForManipulation.add(tileId);
+          for (const tileId of extensionPlan.tileIds) reservedForManipulation.add(tileId);
         }
         plannedMeldExtension = null;
       }
