@@ -1610,6 +1610,16 @@ export function runComputerTurnSteps(
     const hasGuaranteedDeadTakingSequence = canTakeDeadAfterMeldSequence(next, next, playerId);
     const hasGuaranteedRoundClosingSequence = canCloseAfterMeldSequence(next, playerId);
     const hasGuaranteedMeldSequence = hasGuaranteedDeadTakingSequence || hasGuaranteedRoundClosingSequence;
+    const reservedForManipulation = new Set<string>();
+    const shouldPreservePureRun = (meld: Meld) =>
+      preferences.manipulateOpponentOnSinglePlay
+      && next.mode === 'individual'
+      && meld.kind === 'run'
+      && meld.tiles.length === 4
+      && isPureMeld(meld)
+      && !canCompleteOwnCanastaWithCurrentHand
+      && !hasGuaranteedDeadTakingSequence
+      && !hasGuaranteedRoundClosingSequence;
     if (plannedDiscardMeld) {
       const tilesToPlay = plannedDiscardMeld;
       const plannedCandidate = tilesToPlay.every((tile) =>
@@ -1641,10 +1651,11 @@ export function runComputerTurnSteps(
       allowPenalizedCanastaWilds = true,
       preferredTileIds?: ReadonlySet<string>,
     ): boolean => {
-      const availableExtensionHand = retainedForManipulation
-        && !canCompleteOwnCanastaWithCurrentHand
-        ? currentHand.filter((tile) => !retainedForManipulation?.has(tile.id))
-        : currentHand;
+      const availableExtensionHand = currentHand.filter((tile) =>
+        !reservedForManipulation.has(tile.id)
+        && (!retainedForManipulation
+          || canCompleteOwnCanastaWithCurrentHand
+          || !retainedForManipulation.has(tile.id)));
       const extensionHand = preferredTileIds
         ? availableExtensionHand.filter((tile) => preferredTileIds.has(tile.id))
         : availableExtensionHand;
@@ -1717,15 +1728,7 @@ export function runComputerTurnSteps(
       for (const meld of orderedMelds) {
         const preservePureCanastas = preferences.manipulateOpponentOnSinglePlay
           && next.mode === 'individual';
-        if (
-          preservePureCanastas
-          && meld.kind === 'run'
-          && meld.tiles.length === 4
-          && isPureMeld(meld)
-          && !canCompleteOwnCanastaWithCurrentHand
-          && !hasGuaranteedDeadTakingSequence
-          && !hasGuaranteedRoundClosingSequence
-        ) continue;
+        if (shouldPreservePureRun(meld)) continue;
         const meldHand = canCompleteOwnCanastaWithCurrentHand
           ? [...extensionHand].sort((a, b) => tilePoints(b) - tilePoints(a))
           : canSupportMeld(meld)
@@ -1895,6 +1898,9 @@ export function runComputerTurnSteps(
           if (plannedMeldExtension.tileIds.length === 0) plannedMeldExtension = null;
           continue;
         }
+        if (plannedMeld && shouldPreservePureRun(plannedMeld)) {
+          for (const tileId of plannedMeldExtension.tileIds) reservedForManipulation.add(tileId);
+        }
         plannedMeldExtension = null;
       }
     }
@@ -1954,9 +1960,9 @@ export function runComputerTurnSteps(
         });
       }
     }
-    const availableHand = retainedForManipulation
-      ? currentHand.filter((tile) => !retainedForManipulation?.has(tile.id))
-      : currentHand;
+    const availableHand = currentHand.filter((tile) =>
+      !reservedForManipulation.has(tile.id)
+      && !retainedForManipulation?.has(tile.id));
     const naturalMeld = availableHand.length >= LARGE_HAND_MELD_THRESHOLD
       ? findBestMeld(
         preferences.manipulateOpponentOnSinglePlay
@@ -1990,12 +1996,16 @@ export function runComputerTurnSteps(
         continue;
       }
     }
-    const best = bestMeldForCurrentHand ?? findBestMeld(
-      availableHand,
-      isAllowedMeld,
-      preferences,
-      availableHand.length > 14 ? { remaining: MAX_LARGE_HAND_MELD_SEARCH_NODES } : undefined,
-    );
+    const bestMeldDoesNotUseReservedTiles = bestMeldForCurrentHand
+      && bestMeldForCurrentHand.every((tile) => !reservedForManipulation.has(tile.id));
+    const best = bestMeldDoesNotUseReservedTiles
+      ? bestMeldForCurrentHand
+      : findBestMeld(
+        availableHand,
+        isAllowedMeld,
+        preferences,
+        availableHand.length > 14 ? { remaining: MAX_LARGE_HAND_MELD_SEARCH_NODES } : undefined,
+      );
     if (best) {
       const layMeldProbability = prioritizeNewMeld
         ? 1

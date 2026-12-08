@@ -1865,6 +1865,63 @@ describe('turnos de la computadora', () => {
     for (const item of unmatched) assert.ok(next.melds[0].tiles.every((meldTile) => meldTile.id !== item.id));
   });
 
+  it('retiene las fichas que extienden una escalera para no bajar una escalera competidora cuando el perfil manipula', () => {
+    const meld = {
+      id: 'computer-yellow-run-4-7-manipulation',
+      kind: 'run',
+      tiles: [4, 5, 6, 7].map((value) => tile(`computer-yellow-existing-${value}`, 'yellow', value)),
+      team: 1,
+    };
+    const competingRun = [6, 7, 8, 9].map((value) =>
+      tile(`computer-yellow-competing-${value}`, 'yellow', value));
+    const independentLeg = ['red', 'blue', 'green'].map((color) =>
+      tile(`computer-independent-leg-${color}`, color, 10));
+    const eight = competingRun.find((item) => item.value === 8);
+    const nine = competingRun.find((item) => item.value === 9);
+    const profile = AI_PROFILES.find((item) => item.id === 'daneel-olivaw');
+    const next = runComputerTurn(computerState({
+      hand: [
+        ...competingRun,
+        ...independentLeg,
+        tile('computer-yellow-unmatched-blue-three', 'blue', 3),
+      ],
+      melds: [meld],
+      phase: 'play',
+    }), profile.preferences, () => 0.1);
+
+    assert.equal(next.melds.length, 2);
+    assert.equal(next.melds.find((candidate) => candidate.id === meld.id).tiles.length, 4);
+    const laidLeg = next.melds.find((candidate) => candidate.id !== meld.id);
+    assert.equal(laidLeg.kind, 'leg');
+    assert.ok(independentLeg.every((item) =>
+      laidLeg.tiles.some((meldTile) => meldTile.id === item.id)));
+    assert.ok(next.players[1].hand.some((item) => item.id === eight.id));
+    assert.ok(next.players[1].hand.some((item) => item.id === nine.id));
+  });
+
+  it('extiende la escalera antes de bajar otra cuando el perfil no manipula', () => {
+    const meld = {
+      id: 'computer-yellow-run-4-7-no-manipulation',
+      kind: 'run',
+      tiles: [4, 5, 6, 7].map((value) => tile(`computer-yellow-plain-existing-${value}`, 'yellow', value)),
+      team: 1,
+    };
+    const competingRun = [6, 7, 8, 9].map((value) =>
+      tile(`computer-yellow-plain-competing-${value}`, 'yellow', value));
+    const profile = AI_PROFILES.find((item) => item.id === 'computer');
+    const next = runComputerTurn(computerState({
+      hand: [...competingRun, tile('computer-yellow-plain-unmatched-blue-three', 'blue', 3)],
+      melds: [meld],
+      phase: 'play',
+    }), profile.preferences, () => 0.99);
+
+    const extendedRun = next.melds.find((candidate) => candidate.id === meld.id);
+    assert.equal(extendedRun.tiles.length, 6);
+    assert.ok(competingRun.slice(2).every((item) =>
+      extendedRun.tiles.some((meldTile) => meldTile.id === item.id)));
+    assert.equal(next.melds.length, 1);
+  });
+
   it('no baja una escalera con comodín ni una pierna de #2 si no dan un beneficio inmediato', () => {
     const joker = tile('computer-retained-run-joker', null, 0, 'joker');
     const jokerRun = computerState({
