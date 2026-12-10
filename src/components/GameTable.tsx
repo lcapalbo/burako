@@ -125,6 +125,10 @@ export function GameTable({
     return profile;
   };
   const topProfile = getProfile(topPlayer);
+  const lastRoundScore = game.roundHistory[game.roundHistory.length - 1];
+  const cutterTeam = roundClosed
+    ? lastRoundScore?.scores.findIndex((score) => score.closure > 0) ?? -1
+    : -1;
   const canRevealPlayer = (player: GameState['players'][number]) => revealAllHands
     || (roundClosed && !(player.indirectDead && !player.playedAfterDead));
   const renderSidePlayer = (player: GameState['players'][number], position: 'left' | 'right') => {
@@ -132,7 +136,7 @@ export function GameTable({
     return (
       <section className={`side-player-bar ${position}-player-bar`} aria-label={`Atril de ${player.name}`}>
         <button
-          className={`table-avatar table-avatar-${position}-player ${!roundClosed && game.currentPlayer === player.id ? 'is-turn' : ''}`}
+          className={`table-avatar table-avatar-${position}-player ${!roundClosed && game.currentPlayer === player.id ? 'is-turn' : ''} ${roundClosed && cutterTeam === player.team ? 'is-cutter' : ''}`}
           type="button"
           aria-label="Mostrar nombre de jugadores"
           aria-expanded={showAvatarNames}
@@ -184,7 +188,7 @@ export function GameTable({
           aria-label="Mesa de juego"
         >
         <button
-          className={`table-avatar table-avatar-top-player ${!roundClosed && game.currentPlayer === topPlayer.id ? 'is-turn' : ''}`}
+          className={`table-avatar table-avatar-top-player ${!roundClosed && game.currentPlayer === topPlayer.id ? 'is-turn' : ''} ${roundClosed && cutterTeam === topPlayer.team ? 'is-cutter' : ''}`}
           type="button"
           aria-label="Mostrar nombre de jugadores"
           aria-expanded={showAvatarNames}
@@ -195,7 +199,7 @@ export function GameTable({
           {showAvatarNames && <span className="avatar-tooltip">{topPlayer.name}</span>}
         </button>
         <button
-          className={`table-avatar table-avatar-bottom-player ${humanTurn ? 'is-turn' : ''}`}
+          className={`table-avatar table-avatar-bottom-player ${humanTurn ? 'is-turn' : ''} ${roundClosed && cutterTeam === game.players[0].team ? 'is-cutter' : ''}`}
           type="button"
           aria-label="Mostrar nombre de jugadores"
           aria-expanded={showAvatarNames}
