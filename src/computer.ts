@@ -64,6 +64,31 @@ type MeldPlanSearchBudget = {
   remaining: number;
 };
 
+type MeldKindCacheStats = {
+  hits: number;
+  misses: number;
+};
+
+let activeMeldKindCache: Map<string, ReturnType<typeof getMeldKind>> | null = null;
+let activeMeldKindCacheStats: MeldKindCacheStats | null = null;
+
+function getCachedMeldKind(tiles: Tile[]): ReturnType<typeof getMeldKind> {
+  const key = [...tiles.map((tile) => tile.id)].sort().join('|');
+  if (activeMeldKindCache) {
+    const cached = activeMeldKindCache.get(key);
+    if (cached !== undefined) {
+      if (activeMeldKindCacheStats) activeMeldKindCacheStats.hits += 1;
+      return cached;
+    }
+  }
+  const kind = getMeldKind(tiles);
+  if (activeMeldKindCache) {
+    activeMeldKindCache.set(key, kind);
+    if (activeMeldKindCacheStats) activeMeldKindCacheStats.misses += 1;
+  }
+  return kind;
+}
+
 function consumeMeldSearchNode(budget?: MeldPlanSearchBudget): boolean {
   if (!budget) return true;
   if (budget.remaining <= 0) return false;
@@ -76,7 +101,7 @@ function isNaturalMeld(tiles: Tile[]): boolean {
 }
 
 function getCentralRunMeld(tiles: Tile[]): Tile[] {
-  if (tiles.length < 5 || tiles.length > 6 || getMeldKind(tiles) !== 'run') return tiles;
+  if (tiles.length < 5 || tiles.length > 6 || getCachedMeldKind(tiles) !== 'run') return tiles;
   const ordered = [...tiles].sort((a, b) => a.value - b.value);
   const centralLength = tiles.length - 2;
   const start = Math.floor((ordered.length - centralLength) / 2);
@@ -189,7 +214,7 @@ function canMeldHandCompletely(
         if (!consumeMeldSearchNode(budget)) return false;
         const tiles = [hand[first], hand[second], hand[third]];
         if (!canStillFormMeld(tiles.slice(0, 2), tiles[2])) continue;
-        const kind = getMeldKind(tiles);
+        const kind = getCachedMeldKind(tiles);
         const mask = tileMasks[first] | tileMasks[second] | tileMasks[third];
         meldKinds.set(mask, kind);
         if (kind) {
@@ -228,7 +253,7 @@ function canMeldHandCompletely(
         if (meldKinds.has(selectedMask)) {
           kind = meldKinds.get(selectedMask) ?? null;
         } else {
-          kind = getMeldKind(selected);
+          kind = getCachedMeldKind(selected);
           meldKinds.set(selectedMask, kind);
         }
         if (
@@ -322,7 +347,7 @@ export function findBestMeld(
   const search = (start: number) => {
     if (!consumeMeldSearchNode(budget)) return;
     if (selected.length >= 3) {
-      const kind = getMeldKind(selected);
+      const kind = getCachedMeldKind(selected);
       if (kind && isAllowed(selected)) {
         const preferenceBonus = preferences.preferredMeldKind === 'none' || kind === preferences.preferredMeldKind
           ? preferences.meldKindPreferenceBonus
@@ -357,7 +382,7 @@ function findMeldToRetain(
   let bestValue = 0;
   const selected: Tile[] = [];
   const search = (start: number) => {
-    if (selected.length >= 5 && getMeldKind(selected) && isValidMeld(selected)) {
+    if (selected.length >= 5 && getCachedMeldKind(selected) && isValidMeld(selected)) {
       const retainedIds = new Set(selected.map((tile) => tile.id));
       const otherMeld = findBestMeld(
         hand.filter((tile) => !retainedIds.has(tile.id)),
@@ -366,7 +391,7 @@ function findMeldToRetain(
         budget,
       );
       if (otherMeld) {
-        const kind = getMeldKind(selected);
+        const kind = getCachedMeldKind(selected);
         const preferenceBonus = preferences.preferredMeldKind === 'none' || kind === preferences.preferredMeldKind
           ? preferences.meldKindPreferenceBonus
           : 0;
@@ -450,7 +475,7 @@ type DiscardMeldActionPlan =
 function getMeldValue(
   tiles: Tile[],
   preferences: AiPreferences,
-  kind: ReturnType<typeof getMeldKind> = getMeldKind(tiles),
+  kind: ReturnType<typeof getMeldKind> = getCachedMeldKind(tiles),
   penalizedWildTileIds?: Set<string>,
 ): number {
   if (!kind) return Number.NEGATIVE_INFINITY;
@@ -475,7 +500,7 @@ function findBestMeldPlan(
   let best: MeldPlan | null = null;
   const selected: Tile[] = [];
   const search = (start: number): void => {
-    const kind = selected.length >= 3 ? getMeldKind(selected) : null;
+    const kind = selected.length >= 3 ? getCachedMeldKind(selected) : null;
     if (
       kind
       && (!requiredTileIds || selected.some((tile) => requiredTileIds.has(tile.id)))
@@ -585,7 +610,7 @@ function collectDiscardMeldCandidates(
       totalNodes += 1;
 
       if (selected.length >= 3) {
-        const kind = getMeldKind(selected);
+        const kind = getCachedMeldKind(selected);
         if (kind) {
           let mask = 0n;
           for (const tile of selected) {
@@ -843,7 +868,7 @@ function evaluateEmptyStockDiscardPile(
       )
     ) return [];
 
-    const meld = { id: 'empty-stock-evaluation', kind: getMeldKind(tiles)!, tiles, team: state.players[playerId].team };
+    const meld = { id: 'empty-stock-evaluation', kind: getCachedMeldKind(tiles)!, tiles, team: state.players[playerId].team };
     const value = tiles.reduce((sum, tile) =>
       sum + tilePoints(tile) * (handIds.has(tile.id) ? 2 : 1), 0);
     return [{
@@ -911,7 +936,7 @@ function canExtendMeldWithDiscard(state: GameState, playerId: number, discardWin
       if (selected.length === needed) {
         if (
           selected.some((tile) => discardIds.has(tile.id)) &&
-          getMeldKind([...meld.tiles, ...selected]) === meld.kind &&
+          getCachedMeldKind([...meld.tiles, ...selected]) === meld.kind &&
           tryRuleAction(() => addToMeld(lifted, playerId, meld.id, selected.map((tile) => tile.id)))
         ) {
           canExtend = true;
@@ -961,7 +986,7 @@ function canCompleteCanastaOnOwnMeldFromDiscard(
       if (selected.length === needed) {
         if (
           (!requireDiscardTile || selected.some((tile) => discardIds.has(tile.id)))
-          && getMeldKind([...meld.tiles, ...selected]) === meld.kind
+          && getCachedMeldKind([...meld.tiles, ...selected]) === meld.kind
         ) {
           const candidate = tryRuleAction(() => addToMeld(lifted, playerId, meld.id, selected.map((tile) => tile.id)));
           canComplete = candidate?.melds.some((candidateMeld) =>
@@ -1004,7 +1029,7 @@ function canExtendMeldWithDiscardTiles(
   const search = (start: number): boolean => {
     if (selected.length === count) {
       const tiles = [...meld.tiles, ...selected];
-      return getMeldKind(tiles) === meld.kind && isAllowed(tiles);
+      return getCachedMeldKind(tiles) === meld.kind && isAllowed(tiles);
     }
 
     const end = selected.length === 0 ? firstSelectionLimit : candidates.length;
@@ -1039,7 +1064,7 @@ function canFormMeldOfSizeWithDiscardTile(tiles: Tile[], size: number, discardId
   const selected: Tile[] = [];
   const search = (start: number): boolean => {
     if (selected.length === size) {
-      return selected.some((tile) => discardIds.has(tile.id)) && getMeldKind(selected) !== null;
+      return selected.some((tile) => discardIds.has(tile.id)) && getCachedMeldKind(selected) !== null;
     }
     if (tiles.length - start < size - selected.length) return false;
 
@@ -1154,7 +1179,7 @@ function canTakeDeadAfterMeldSequence(state: GameState, candidate: GameState, pl
     for (const meld of current.melds) {
       if (meld.team !== team) continue;
       for (const tile of hand) {
-        if (!mayExtendMeld(meld, tile) || getMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
+        if (!mayExtendMeld(meld, tile) || getCachedMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
         const extended = tryRuleAction(() => addToMeld(current, playerId, meld.id, [tile.id]));
         if (!extended) continue;
         if (extended.players[playerId].deadTaken || canPlayOut(extended)) return true;
@@ -1203,7 +1228,7 @@ function canCloseAfterMeldSequence(state: GameState, playerId: number): boolean 
     for (const meld of current.melds) {
       if (meld.team !== team) continue;
       for (const tile of hand) {
-        if (!mayExtendMeld(meld, tile) || getMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
+        if (!mayExtendMeld(meld, tile) || getCachedMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
         const extended = tryRuleAction(() => addToMeld(current, playerId, meld.id, [tile.id]));
         if (!extended) continue;
         if (extended.phase === 'round-over' || extended.phase === 'match-over') return true;
@@ -1386,7 +1411,7 @@ function findBestMeldExtensionPlan(
         if (addedTileIds.includes(tile.id) || isActionWild(meld, tile)) continue;
         if (!current.players[playerId].hand.some((handTile) => handTile.id === tile.id)) continue;
         if (!mayExtendMeld(currentMeld, tile)) continue;
-        if (getMeldKind([...currentMeld.tiles, tile]) !== currentMeld.kind) continue;
+        if (getCachedMeldKind([...currentMeld.tiles, tile]) !== currentMeld.kind) continue;
 
         const candidate = tryRuleAction(() => addToMeld(current, playerId, meld.id, [tile.id]));
         if (
@@ -1500,6 +1525,11 @@ export function runComputerTurnSteps(
   playerId = state.currentPlayer,
 ): GameState[] {
   if (!state.players[playerId]?.aiProfileId || state.currentPlayer !== playerId) return [];
+  const previousMeldKindCache = activeMeldKindCache;
+  const previousMeldKindCacheStats = activeMeldKindCacheStats;
+  activeMeldKindCache = new Map();
+  activeMeldKindCacheStats = { hits: 0, misses: 0 };
+  try {
   const player = state.players[playerId];
   const team = player.team;
   let next = state;
@@ -1881,7 +1911,7 @@ export function runComputerTurnSteps(
         const supports = extensionHand.some((tile) =>
           supportsCanastaWithWild(meld, tile)
           && mayExtendMeld(meld, tile)
-          && getMeldKind([...meld.tiles, tile]) === meld.kind);
+          && getCachedMeldKind([...meld.tiles, tile]) === meld.kind);
         meldSupportCache.set(meld, supports);
         return supports;
       };
@@ -1889,7 +1919,7 @@ export function runComputerTurnSteps(
         const cached = meldPenaltyCache.get(meld);
         if (cached !== undefined) return cached;
         const penalties = extensionHand
-          .filter((tile) => mayExtendMeld(meld, tile) && getMeldKind([...meld.tiles, tile]) === meld.kind)
+          .filter((tile) => mayExtendMeld(meld, tile) && getCachedMeldKind([...meld.tiles, tile]) === meld.kind)
           .map((tile) => getTilePenalty(meld, tile));
         const penalty = penalties.length ? Math.min(...penalties) : Number.POSITIVE_INFINITY;
         meldPenaltyCache.set(meld, penalty);
@@ -1926,7 +1956,7 @@ export function runComputerTurnSteps(
             : extensionHand;
         for (const tile of meldHand) {
           if (!mayExtendMeld(meld, tile)) continue;
-          if (getMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
+          if (getCachedMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
           const candidate = tryRuleAction(() => addToMeld(next, playerId, meld.id, [tile.id]));
           if (!candidate || leavesOnlyRestrictedTile(candidate, playerId)) continue;
 
@@ -2267,9 +2297,14 @@ export function runComputerTurnSteps(
   logGameDebug('computer:turn-plan-complete', {
     stepCount: steps.length,
     noProgress: steps.length === 0 && state.currentPlayer === playerId && state.phase !== 'round-over' && state.phase !== 'match-over',
+    meldKindCache: activeMeldKindCacheStats,
     state: summarizeGameState(next),
   });
   return steps;
+  } finally {
+    activeMeldKindCache = previousMeldKindCache;
+    activeMeldKindCacheStats = previousMeldKindCacheStats;
+  }
 }
 
 export function runComputerTurn(
