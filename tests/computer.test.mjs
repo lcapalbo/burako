@@ -1771,6 +1771,83 @@ describe('turnos de la computadora', () => {
     assert.equal(isPureMeld(unchangedImpureRun), false);
   });
 
+  it('extiende una escalera que no es canasta si el pozo permite completarla antes que bajar otra', () => {
+    const existingRun = {
+      id: 'computer-pile-non-canasta-to-canasta-run',
+      kind: 'run',
+      tiles: [4, 5, 6, 7, 8].map((value) =>
+        tile(`computer-pile-non-canasta-existing-${value}`, 'red', value)),
+      team: 1,
+    };
+    const nine = tile('computer-pile-non-canasta-nine', 'red', 9);
+    const ten = tile('computer-pile-non-canasta-ten', 'red', 10);
+    const eleven = tile('computer-pile-non-canasta-eleven', 'red', 11);
+    const state = computerState({
+      hand: [
+        ten,
+        eleven,
+        tile('computer-pile-non-canasta-blue-six', 'blue', 6),
+        tile('computer-pile-non-canasta-yellow-eight', 'yellow', 8),
+      ],
+      melds: [existingRun],
+      discard: [nine],
+      stock: [tile('computer-pile-non-canasta-stock', 'green', 5)],
+    });
+
+    const steps = runComputerTurnSteps(state, DEFAULT_AI_PREFERENCES, () => 0.99);
+    const extendedRun = steps[1]?.melds.find((meld) => meld.id === existingRun.id);
+
+    assert.equal(steps[0].discard.length, 0);
+    assert.ok(extendedRun);
+    assert.ok(extendedRun.tiles.some((item) => item.id === nine.id));
+    assert.ok(extendedRun.tiles.some((item) => item.id === ten.id));
+    assert.equal(extendedRun.tiles.length, 7);
+    assert.equal(isCanasta(extendedRun), true);
+    assert.equal(steps[1].melds.some((meld) =>
+      meld.id !== existingRun.id && meld.kind === 'run'
+      && meld.tiles.some((item) => item.id === eleven.id)), false);
+  });
+
+  it('baja la escalera nueva si extender la escalera no canasta aprovecha menos fichas', () => {
+    const existingRun = {
+      id: 'computer-pile-choose-new-run',
+      kind: 'run',
+      tiles: [3, 4, 5, 6].map((value) =>
+        tile(`computer-pile-choose-new-existing-${value}`, 'red', value)),
+      team: 1,
+    };
+    const five = tile('computer-pile-choose-new-second-five', 'red', 5);
+    const six = tile('computer-pile-choose-new-second-six', 'red', 6);
+    const seven = tile('computer-pile-choose-new-seven', 'red', 7);
+    const eight = tile('computer-pile-choose-new-eight', 'red', 8);
+    const state = computerState({
+      hand: [
+        five,
+        six,
+        tile('computer-pile-choose-new-blue-six', 'blue', 6),
+        tile('computer-pile-choose-new-yellow-eight', 'yellow', 8),
+      ],
+      melds: [existingRun],
+      discard: [seven, eight],
+      stock: [tile('computer-pile-choose-new-stock', 'green', 5)],
+    });
+
+    const steps = runComputerTurnSteps(state, DEFAULT_AI_PREFERENCES, () => 0.99);
+    const newRun = steps[1]?.melds.find((meld) =>
+      meld.id !== existingRun.id && meld.kind === 'run' && meld.tiles.some((item) => item.id === seven.id));
+    const unchangedRun = steps[1]?.melds.find((meld) => meld.id === existingRun.id);
+
+    assert.equal(steps[0].discard.length, 0);
+    assert.ok(newRun);
+    assert.ok(newRun.tiles.some((item) => item.id === five.id));
+    assert.ok(newRun.tiles.some((item) => item.id === six.id));
+    assert.ok(newRun.tiles.some((item) => item.id === eight.id));
+    assert.equal(newRun.tiles.length, 4);
+    assert.equal(unchangedRun.tiles.length, 4);
+    assert.equal(unchangedRun.tiles.some((item) => item.id === seven.id), false);
+    assert.equal(unchangedRun.tiles.some((item) => item.id === eight.id), false);
+  });
+
   it('rechaza agregar fichas que dejarían una ficha sin canasta y completa el turno', () => {
     const existing = [tile('meld-eight-red', 'red', 8), tile('meld-eight-blue', 'blue', 8), tile('meld-eight-green', 'green', 8)];
     const meld = { id: 'computer-leg-eight', kind: 'leg', tiles: existing, team: 1 };
