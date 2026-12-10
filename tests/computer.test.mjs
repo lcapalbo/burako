@@ -1657,7 +1657,7 @@ describe('turnos de la computadora', () => {
     assert.equal(steps[1].melds[0].tiles.length, 6);
   });
 
-  it('prefiere extender una pierna existente antes de bajar las mismas fichas como juego nuevo', () => {
+  it('levanta el pozo y prefiere extender una pierna existente antes de bajar las mismas fichas como juego nuevo', () => {
     const existingTenLeg = {
       id: 'computer-existing-ten-leg',
       kind: 'leg',
@@ -1689,6 +1689,86 @@ describe('turnos de la computadora', () => {
     assert.equal(tenLegs.length, 1);
     assert.equal(tenLegs[0].id, existingTenLeg.id);
     assert.equal(tenLegs[0].tiles.length, 6);
+  });
+
+  it('levanta el pozo y purifica una canasta de escalera antes de bajar una escalera nueva', () => {
+    const impureRun = {
+      id: 'computer-pile-purify-existing-run',
+      kind: 'run',
+      tiles: [
+        tile('computer-pile-purify-two', 'red', 2),
+        ...[4, 5, 6, 7, 8, 9].map((value) =>
+          tile(`computer-pile-purify-existing-${value}`, 'red', value)),
+      ],
+      team: 1,
+    };
+    const three = tile('computer-pile-purify-three', 'red', 3);
+    const hand = [
+      tile('computer-pile-purify-one', 'red', 1),
+      tile('computer-pile-purify-second-two', 'red', 2),
+      tile('computer-pile-purify-blue-six', 'blue', 6),
+      tile('computer-pile-purify-yellow-eight', 'yellow', 8),
+    ];
+    const state = computerState({
+      hand,
+      melds: [impureRun],
+      discard: [three],
+      stock: [tile('computer-pile-purify-stock', 'green', 5)],
+    });
+
+    const steps = runComputerTurnSteps(state, DEFAULT_AI_PREFERENCES, () => 0.99);
+    const extendedRun = steps[1]?.melds.find((meld) => meld.id === impureRun.id);
+
+    assert.equal(steps[0].discard.length, 0);
+    assert.ok(extendedRun);
+    assert.ok(extendedRun.tiles.some((item) => item.id === three.id));
+    assert.equal(extendedRun.tiles.length, 8);
+    assert.equal(isPureMeld(extendedRun), true);
+    assert.equal(steps[1].melds.some((meld) =>
+      meld.id !== impureRun.id && meld.kind === 'run'
+      && meld.tiles.some((item) => item.id === hand[0].id)), false);
+  });
+
+  it('levanta el pozo y baja una escalera nueva en vez de extender una canasta que no puede purificar', () => {
+    const joker = tile('computer-pile-no-purify-joker', null, 0, 'joker');
+    const impureRun = {
+      id: 'computer-pile-no-purify-existing-run',
+      kind: 'run',
+      tiles: [
+        tile('computer-pile-no-purify-two', 'red', 2),
+        joker,
+        ...[4, 5, 6, 7, 8].map((value) =>
+          tile(`computer-pile-no-purify-existing-${value}`, 'red', value)),
+      ],
+      team: 1,
+    };
+    const nine = tile('computer-pile-no-purify-nine', 'red', 9);
+    const ten = tile('computer-pile-no-purify-ten', 'red', 10);
+    const eleven = tile('computer-pile-no-purify-eleven', 'red', 11);
+    const state = computerState({
+      hand: [
+        ten,
+        eleven,
+        tile('computer-pile-no-purify-blue-six', 'blue', 6),
+        tile('computer-pile-no-purify-yellow-eight', 'yellow', 8),
+      ],
+      melds: [impureRun],
+      discard: [nine],
+      stock: [tile('computer-pile-no-purify-stock', 'green', 5)],
+    });
+
+    const steps = runComputerTurnSteps(state, DEFAULT_AI_PREFERENCES, () => 0.99);
+    const newRun = steps[1]?.melds.find((meld) =>
+      meld.id !== impureRun.id && meld.kind === 'run' && meld.tiles.some((item) => item.id === nine.id));
+    const unchangedImpureRun = steps[1]?.melds.find((meld) => meld.id === impureRun.id);
+
+    assert.equal(steps[0].discard.length, 0);
+    assert.ok(newRun);
+    assert.ok(newRun.tiles.some((item) => item.id === ten.id));
+    assert.ok(newRun.tiles.some((item) => item.id === eleven.id));
+    assert.equal(unchangedImpureRun.tiles.length, 7);
+    assert.equal(unchangedImpureRun.tiles.some((item) => item.id === nine.id), false);
+    assert.equal(isPureMeld(unchangedImpureRun), false);
   });
 
   it('rechaza agregar fichas que dejarían una ficha sin canasta y completa el turno', () => {
