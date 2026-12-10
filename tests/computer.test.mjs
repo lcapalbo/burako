@@ -1657,6 +1657,40 @@ describe('turnos de la computadora', () => {
     assert.equal(steps[1].melds[0].tiles.length, 6);
   });
 
+  it('prefiere extender una pierna existente antes de bajar las mismas fichas como juego nuevo', () => {
+    const existingTenLeg = {
+      id: 'computer-existing-ten-leg',
+      kind: 'leg',
+      tiles: ['green', 'red', 'blue'].map((color, index) =>
+        tile(`computer-existing-ten-${index}`, color, 10)),
+      team: 1,
+    };
+    const yellowTenA = tile('computer-yellow-ten-a', 'yellow', 10);
+    const yellowTenB = tile('computer-yellow-ten-b', 'yellow', 10);
+    const redTen = tile('computer-red-ten-from-discard', 'red', 10);
+    const state = computerState({
+      hand: [yellowTenA, yellowTenB, tile('computer-blue-six', 'blue', 6), tile('computer-red-six', 'red', 6)],
+      melds: [existingTenLeg],
+      stock: [tile('computer-stock-yellow-five', 'yellow', 5), tile('computer-stock-yellow-nine', 'yellow', 9)],
+      discard: [tile('computer-discard-yellow-one', 'yellow', 1), tile('computer-discard-yellow-thirteen', 'yellow', 13), redTen],
+      mode: 'pairs',
+    });
+    const halProfile = AI_PROFILES.find((profile) => profile.id === 'hal-9000');
+    const halState = {
+      ...state,
+      players: state.players.map((player) =>
+        player.id === 1 ? { ...player, aiProfileId: 'hal-9000' } : player),
+    };
+
+    const next = runComputerTurn(halState, halProfile.preferences, () => 0.99);
+    const tenLegs = next.melds.filter((meld) =>
+      meld.kind === 'leg' && meld.tiles.every((item) => item.value === 10));
+
+    assert.equal(tenLegs.length, 1);
+    assert.equal(tenLegs[0].id, existingTenLeg.id);
+    assert.equal(tenLegs[0].tiles.length, 6);
+  });
+
   it('rechaza agregar fichas que dejarían una ficha sin canasta y completa el turno', () => {
     const existing = [tile('meld-eight-red', 'red', 8), tile('meld-eight-blue', 'blue', 8), tile('meld-eight-green', 'green', 8)];
     const meld = { id: 'computer-leg-eight', kind: 'leg', tiles: existing, team: 1 };

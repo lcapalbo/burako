@@ -1660,6 +1660,32 @@ export function runComputerTurnSteps(
       && !hasGuaranteedRoundClosingSequence;
     if (plannedDiscardMeld) {
       const tilesToPlay = plannedDiscardMeld;
+      plannedDiscardMeld = null;
+      let extendedBeforeLaying = false;
+      for (const tile of tilesToPlay) {
+        if (!currentHand.some((handTile) => handTile.id === tile.id)) continue;
+        for (const meld of next.melds.filter((candidate) => candidate.team === team)) {
+          if (!mayExtendMeld(meld, tile)) continue;
+          if (getMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
+          const candidate = tryRuleAction(() => addToMeld(next, playerId, meld.id, [tile.id]));
+          if (!candidate || leavesOnlyRestrictedTile(candidate, playerId)) continue;
+          next = candidate;
+          steps.push(next);
+          logGameDebug('computer:meld-decision', {
+            action: 'extender-juego-antes-de-bajar-descarte',
+            meldId: meld.id,
+            tileIds: [tile.id],
+          });
+          logGameDebug('computer:step-applied', {
+            action: 'extender-juego-antes-de-bajar-descarte',
+            state: summarizeGameState(next),
+          });
+          extendedBeforeLaying = true;
+          break;
+        }
+        if (extendedBeforeLaying) break;
+      }
+      if (extendedBeforeLaying) continue;
       const plannedCandidate = tilesToPlay.every((tile) =>
         currentHand.some((handTile) => handTile.id === tile.id))
         ? getAllowedComputerMeld(
@@ -1670,7 +1696,6 @@ export function runComputerTurnSteps(
           hasGuaranteedRoundClosingSequence,
         )
         : null;
-      plannedDiscardMeld = null;
       if (plannedCandidate) {
         next = plannedCandidate;
         steps.push(next);
