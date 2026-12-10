@@ -342,6 +342,10 @@ h1 em { color: var(--coral); font-weight: 500; }
   0%, 100% { opacity: .58; box-shadow: 0 0 3px rgba(255, 228, 90, .45), inset 0 0 3px rgba(255, 228, 90, .2); }
   50% { opacity: 1; box-shadow: 0 0 12px rgba(255, 228, 90, .95), inset 0 0 5px rgba(255, 228, 90, .36); }
 }
+@keyframes result-banner-highlight {
+  0%, 45% { background-color: #f5f8dd; box-shadow: 0 0 0 4px rgba(220, 232, 138, .55), 0 0 18px rgba(220, 232, 138, .6); }
+  100% { background-color: #e9eddc; box-shadow: 0 0 0 0 transparent; }
+}
 @keyframes recent-tile-shine { to { transform: translateX(120%); } }
 .tile-face strong { font-family: Georgia, serif; font-size: 34px; font-weight: 500; line-height: 1; }
 .tile-mark { position: absolute; top: 5px; left: 6px; display: block; width: .75em; aspect-ratio: 1; background: currentColor; font-size: 8px; }
@@ -359,7 +363,7 @@ h1 em { color: var(--coral); font-weight: 500; }
 .tile-two-wild.tile-yellow { background-color: #faf4df; }
 .tile-joker { color: #915e40; background: #fff8df; }
 .tile-joker small { margin-top: 3px; font-size: 6px; font-weight: 800; letter-spacing: .5px; }
-.result-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 16px; max-width: 1180px; margin: 12px auto; padding: 12px 14px; border-left: 3px solid #d9b752; background: #e9eddc; font-size: 12px; }
+.result-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 16px; max-width: 1180px; margin: 12px auto; padding: 12px 14px; border-left: 3px solid #d9b752; background: #e9eddc; font-size: 12px; animation: result-banner-highlight 1.1s ease-out both; }
 .result-banner .result-score-summary { color: #68766d; }
 .result-score-pair .is-leading-score { color: var(--ink); font-weight: 800; }
 .result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
@@ -479,6 +483,7 @@ h1 em { color: var(--coral); font-weight: 500; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .result-banner { animation: none; }
   .tile-face.is-recent { animation: none; outline: 2px solid var(--lemon); }
   .tile-face.is-preview { animation: none; outline: 2px solid var(--coral); }
   .tile-face.is-recent::after, .tile-face.is-preview::after { display: none; }
