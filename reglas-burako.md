@@ -1,6 +1,6 @@
 ## Preparación
 
-- Pueden jugar 2 o 4 personas. Con 4, se forman dos parejas y sus integrantes se sientan enfrentados. En la mesa local, el jugador se sienta abajo y su pareja arriba; el rival de la izquierda ocupa el lateral izquierdo (avatar arriba) y el de la derecha el lateral derecho (avatar abajo), con atriles verticales.
+- Pueden jugar 2 o 4 personas. Con 4, se forman dos parejas y sus integrantes se sientan enfrentados.
 - Se usan 104 fichas numeradas (dos copias del #1 al #13 en cuatro colores) y 2 **comodines especiales**.
 - Se mezclan las fichas boca abajo. Cada jugador recibe 11; se preparan dos **muertos** de 11 fichas cada uno. Las restantes forman el **montón** para robar.
 - El turno avanza en sentido horario y cada mano arranca con el jugador siguiente del que inició la anterior. La primera mano puede comenzar cualquiera; en la mesa local, se sortea entre los cuatro asientos.
