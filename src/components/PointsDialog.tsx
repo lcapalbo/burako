@@ -34,7 +34,6 @@ export function PointsDialog({
       <div className="discard-dialog-content">
         <header className="discard-dialog-header">
           <div>
-            <p className="discard-dialog-eyebrow">Resumen de la partida</p>
             <h2 id="points-dialog-title">Detalle de puntos</h2>
           </div>
           <button className="discard-dialog-close" type="button" aria-label="Cerrar detalle de puntos" autoFocus onClick={() => dialogRef.current?.close()}>×</button>
@@ -45,7 +44,7 @@ export function PointsDialog({
           <table className="points-table">
             <thead>
               <tr>
-                <th scope="col">Detalle</th>
+                <th scope="col"></th>
                 <th scope="col">{game.mode === 'pairs' ? 'Tu equipo' : 'Vos'}</th>
                 <th scope="col">{game.mode === 'pairs' ? 'Equipo oponente' : game.players[1].name}</th>
               </tr>
@@ -62,7 +61,7 @@ export function PointsDialog({
                 {game.round > 1 && <tr className="points-section-row"><th colSpan={3}>Detalle de la mano {currentRoundScore.round}</th></tr>}
                 {pointsRows.map((row) => (
                   <tr key={row.label}>
-                    <th scope="row">{row.label}</th>
+                    <th scope="row">&nbsp;&nbsp;{row.label}</th>
                     <td>{formatHandPoints(row.scores[0])}</td>
                     <td>{formatHandPoints(row.scores[1])}</td>
                   </tr>
@@ -74,16 +73,13 @@ export function PointsDialog({
                 </tr>
               </>}
               {game.round > 1 && <tr className="points-match-total">
-                <th scope="row">Total final</th>
+                <th scope="row"></th>
                 <td>{game.scores[0].toLocaleString('es-AR')}</td>
                 <td>{game.scores[1].toLocaleString('es-AR')}</td>
               </tr>}
             </tbody>
           </table>
         </div>
-        <footer className="discard-dialog-footer">
-          <button className="primary-action" type="button" onClick={() => dialogRef.current?.close()}>Cerrar</button>
-        </footer>
       </div>
     </dialog>
   );

@@ -229,13 +229,10 @@ h1 em { color: var(--coral); font-weight: 500; }
 .discard-dialog { width: min(680px, calc(100vw - 32px)); max-width: none; max-height: min(82vh, 760px); margin: auto; padding: 0; overflow: hidden; border: 1px solid #d5ddd4; border-radius: 6px; color: var(--ink); background: var(--paper); box-shadow: 0 20px 70px rgba(13, 30, 24, .28); }
 .discard-dialog::backdrop { background: rgba(15, 33, 27, .62); backdrop-filter: blur(3px); }
 .discard-dialog-content { display: flex; max-height: min(82vh, 760px); flex-direction: column; }
-.discard-dialog-header, .discard-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; }
+.discard-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; }
 .discard-dialog-header { border-bottom: 1px solid #dce2d9; }
-.discard-dialog-eyebrow { margin: 0 0 4px; color: #617369; font-size: 9px; font-weight: 800; text-transform: uppercase; }
 .discard-dialog-header h2 { margin: 0; font-family: Georgia, serif; font-size: 22px; font-weight: 500; }
 .discard-dialog-close { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border: 1px solid #d5ddd4; border-radius: 3px; color: #56675f; background: #fffefa; font-size: 22px; line-height: 1; cursor: pointer; }
-.discard-dialog-footer { justify-content: space-between; border-top: 1px solid #dce2d9; }
-.discard-dialog-footer .primary-action { flex: 0 0 auto; }
 .points-table-scroll { max-height: min(58vh, 520px); padding: 8px 20px; overflow: auto; }
 .points-history-note { margin: 8px 0; color: #68766d; font-size: 11px; line-height: 1.5; }
 .points-table { width: 100%; min-width: 430px; border-collapse: collapse; font-size: 11px; }
@@ -246,8 +243,7 @@ h1 em { color: var(--coral); font-weight: 500; }
 .points-table thead th:not(:first-child) { text-align: right; }
 .points-section-row th { padding-top: 14px; color: #374c3f; background: #e9eddc; font-weight: 800; }
 .points-round-total th, .points-round-total td { border-top: 1px solid #bdc9bc; font-weight: 800; }
-.points-match-total th, .points-match-total td { border-top: 2px solid #66766a; background: #f0f3e8; font-weight: 850; }
-.points-dialog .discard-dialog-footer { justify-content: flex-end; }
+.points-match-total th, .points-match-total td { border-top: 2px solid #66766a; background: #f0f3e8; font-weight: 850; font-size: 12px}
 .rules-dialog { position: fixed; inset: 0; width: min(760px, calc(100vw - 32px)); height: min(82vh, 760px); max-width: none; max-height: none; margin: auto; padding: 0; overflow: hidden; border: 1px solid #d5ddd4; border-radius: 6px; color: var(--ink); background: var(--paper); box-shadow: 0 20px 70px rgba(13, 30, 24, .28); }
 .rules-dialog::backdrop { background: rgba(15, 33, 27, .7); }
 .rules-dialog-content { display: flex; width: 100%; height: 100%; flex-direction: column; }
@@ -470,7 +466,7 @@ h1 em { color: var(--coral); font-weight: 500; }
   .result-actions { margin-left: 0; }
   .discard-dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
   .discard-dialog-content { max-height: calc(100dvh - 20px); }
-  .discard-dialog-header, .discard-dialog-footer { padding: 13px 14px; }
+  .discard-dialog-header { padding: 13px 14px; }
   .discard-dialog-header h2 { font-size: 20px; }
   .rules-dialog { inset: 0; width: auto; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
   .rules-dialog-header { padding: max(13px, env(safe-area-inset-top)) 14px 13px; }
