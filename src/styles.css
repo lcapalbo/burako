@@ -355,7 +355,7 @@ h1 em { color: var(--coral); font-weight: 500; }
   100% { background-color: #e9eddc; box-shadow: 0 0 0 0 transparent; }
 }
 @keyframes recent-tile-shine { to { transform: translateX(120%); } }
-.tile-face strong { font-family: Georgia, serif; font-size: 34px; font-weight: 500; line-height: 1; }
+.tile-face strong { font-family: sans-serif, Georgia, serif; font-size: 34px; font-weight: 800; line-height: 1; }
 .tile-mark { position: absolute; top: 5px; left: 6px; display: block; width: .75em; aspect-ratio: 1; background: currentColor; font-size: 8px; }
 .tile-red { color: #ff704e; }
 .tile-red .tile-mark { width: 1em; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
