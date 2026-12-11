@@ -69,8 +69,17 @@ type MeldKindCacheStats = {
   misses: number;
 };
 
+type SequenceCacheStats = {
+  hits: number;
+  misses: number;
+};
+
 let activeMeldKindCache: Map<string, ReturnType<typeof getMeldKind>> | null = null;
 let activeMeldKindCacheStats: MeldKindCacheStats | null = null;
+let activeCloseSequenceCache: Map<string, boolean> | null = null;
+let activeTakeDeadSequenceCache: Map<string, boolean> | null = null;
+let activeCloseSequenceCacheStats: SequenceCacheStats | null = null;
+let activeTakeDeadSequenceCacheStats: SequenceCacheStats | null = null;
 
 function getCachedMeldKind(tiles: Tile[]): ReturnType<typeof getMeldKind> {
   const key = [...tiles.map((tile) => tile.id)].sort().join('|');
@@ -1143,13 +1152,57 @@ function wildActionTakesDead(state: GameState, candidate: GameState, playerId: n
   return !teamHadTakenDead && teamHasTakenDead;
 }
 
+function getOwnSequenceStateKey(state: GameState, playerId: number): string {
+  const team = state.players[playerId].team;
+  const hand = state.players[playerId].hand
+    .map((tile) => tile.id)
+    .sort()
+    .join(',');
+  const melds = state.melds
+    .filter((meld) => meld.team === team)
+    .map((meld) => `${meld.id}:${meld.kind}:${meld.tiles.map((tile) => tile.id).sort().join(',')}`)
+    .sort()
+    .join('|');
+  const teamTakenDead = state.players
+    .filter((player) => player.team === team)
+    .map((player) => `${player.id}:${player.deadTaken}`)
+    .sort()
+    .join(',');
+  const deadPile = state.deadPiles[team]?.map((tile) => tile.id).sort().join(',') ?? '';
+  return [
+    playerId,
+    state.mode,
+    state.phase,
+    state.restrictedDiscardTileId ?? '',
+    teamTakenDead,
+    deadPile,
+    hand,
+    melds,
+  ].join('|');
+}
+
 function canTakeDeadAfterMeldSequence(state: GameState, candidate: GameState, playerId: number): boolean {
+  const takeDeadCacheKey = `${getOwnSequenceStateKey(state, playerId)}=>${getOwnSequenceStateKey(candidate, playerId)}`;
+  if (activeTakeDeadSequenceCache) {
+    const cached = activeTakeDeadSequenceCache.get(takeDeadCacheKey);
+    if (cached !== undefined) {
+      if (activeTakeDeadSequenceCacheStats) activeTakeDeadSequenceCacheStats.hits += 1;
+      return cached;
+    }
+    if (activeTakeDeadSequenceCacheStats) activeTakeDeadSequenceCacheStats.misses += 1;
+  }
   const team = state.players[playerId].team;
   if (
     state.players.some((player) => player.team === team && player.deadTaken)
     || !candidate.deadPiles[team]?.length
-  ) return false;
-  if (candidate.players.some((player) => player.team === team && player.deadTaken)) return true;
+  ) {
+    activeTakeDeadSequenceCache?.set(takeDeadCacheKey, false);
+    return false;
+  }
+  if (candidate.players.some((player) => player.team === team && player.deadTaken)) {
+    activeTakeDeadSequenceCache?.set(takeDeadCacheKey, true);
+    return true;
+  }
 
   const searchBudget = candidate.players[playerId].hand.length > 14
     ? { remaining: MAX_LARGE_HAND_COMPLETION_SEARCH_NODES }
@@ -1188,14 +1241,28 @@ function canTakeDeadAfterMeldSequence(state: GameState, candidate: GameState, pl
     return false;
   };
 
-  return canPlayOut(candidate);
+  const result = canPlayOut(candidate);
+  activeTakeDeadSequenceCache?.set(takeDeadCacheKey, result);
+  return result;
 }
 
 function canCloseAfterMeldSequence(state: GameState, playerId: number): boolean {
+  const closeCacheKey = getOwnSequenceStateKey(state, playerId);
+  if (activeCloseSequenceCache) {
+    const cached = activeCloseSequenceCache.get(closeCacheKey);
+    if (cached !== undefined) {
+      if (activeCloseSequenceCacheStats) activeCloseSequenceCacheStats.hits += 1;
+      return cached;
+    }
+    if (activeCloseSequenceCacheStats) activeCloseSequenceCacheStats.misses += 1;
+  }
   const player = state.players[playerId];
   const team = player.team;
   const teamHasTakenDead = state.players.some((member) => member.team === team && member.deadTaken);
-  if (!teamHasTakenDead && state.deadPiles[team]?.length) return false;
+  if (!teamHasTakenDead && state.deadPiles[team]?.length) {
+    activeCloseSequenceCache?.set(closeCacheKey, false);
+    return false;
+  }
 
   const searchBudget = player.hand.length > 14
     ? { remaining: MAX_LARGE_HAND_COMPLETION_SEARCH_NODES }
@@ -1238,7 +1305,9 @@ function canCloseAfterMeldSequence(state: GameState, playerId: number): boolean 
     return false;
   };
 
-  return canPlayOut(state);
+  const result = canPlayOut(state);
+  activeCloseSequenceCache?.set(closeCacheKey, result);
+  return result;
 }
 
 function getRunWildcardPosition(meld: Meld): { index: number; start: number } | null {
@@ -1527,8 +1596,16 @@ export function runComputerTurnSteps(
   if (!state.players[playerId]?.aiProfileId || state.currentPlayer !== playerId) return [];
   const previousMeldKindCache = activeMeldKindCache;
   const previousMeldKindCacheStats = activeMeldKindCacheStats;
+  const previousCloseSequenceCache = activeCloseSequenceCache;
+  const previousTakeDeadSequenceCache = activeTakeDeadSequenceCache;
+  const previousCloseSequenceCacheStats = activeCloseSequenceCacheStats;
+  const previousTakeDeadSequenceCacheStats = activeTakeDeadSequenceCacheStats;
   activeMeldKindCache = new Map();
   activeMeldKindCacheStats = { hits: 0, misses: 0 };
+  activeCloseSequenceCache = new Map();
+  activeTakeDeadSequenceCache = new Map();
+  activeCloseSequenceCacheStats = { hits: 0, misses: 0 };
+  activeTakeDeadSequenceCacheStats = { hits: 0, misses: 0 };
   try {
   const player = state.players[playerId];
   const team = player.team;
@@ -2298,12 +2375,20 @@ export function runComputerTurnSteps(
     stepCount: steps.length,
     noProgress: steps.length === 0 && state.currentPlayer === playerId && state.phase !== 'round-over' && state.phase !== 'match-over',
     meldKindCache: activeMeldKindCacheStats,
+    closeSequenceCacheSize: activeCloseSequenceCache?.size,
+    takeDeadSequenceCacheSize: activeTakeDeadSequenceCache?.size,
+    closeSequenceCache: activeCloseSequenceCacheStats,
+    takeDeadSequenceCache: activeTakeDeadSequenceCacheStats,
     state: summarizeGameState(next),
   });
   return steps;
   } finally {
     activeMeldKindCache = previousMeldKindCache;
     activeMeldKindCacheStats = previousMeldKindCacheStats;
+    activeCloseSequenceCache = previousCloseSequenceCache;
+    activeTakeDeadSequenceCache = previousTakeDeadSequenceCache;
+    activeCloseSequenceCacheStats = previousCloseSequenceCacheStats;
+    activeTakeDeadSequenceCacheStats = previousTakeDeadSequenceCacheStats;
   }
 }
 
