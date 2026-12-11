@@ -80,6 +80,8 @@ let activeCloseSequenceCache: Map<string, boolean> | null = null;
 let activeTakeDeadSequenceCache: Map<string, boolean> | null = null;
 let activeCloseSequenceCacheStats: SequenceCacheStats | null = null;
 let activeTakeDeadSequenceCacheStats: SequenceCacheStats | null = null;
+let activeMeldHandCache: Map<string, boolean> | null = null;
+let activeMeldSequenceStateCache: Map<string, boolean> | null = null;
 
 function getCachedMeldKind(tiles: Tile[]): ReturnType<typeof getMeldKind> {
   const key = [...tiles.map((tile) => tile.id)].sort().join('|');
@@ -212,7 +214,25 @@ function canMeldHandCompletely(
   requireCanasta = false,
   budget?: MeldPlanSearchBudget,
 ): boolean {
-  if (requireCanasta && !canFormCanastaFromHand(hand)) return false;
+  const handCacheKey = `${requireCanasta ? 1 : 0}|${hand.map((tile) => tile.id).sort().join(',')}`;
+  if (activeMeldHandCache) {
+    const cached = activeMeldHandCache.get(handCacheKey);
+    if (cached !== undefined) return cached;
+  }
+  if (hand.length === 0) {
+    const result = !requireCanasta;
+    activeMeldHandCache?.set(handCacheKey, result);
+    return result;
+  }
+  if (hand.length === 3 && !requireCanasta) {
+    const result = getCachedMeldKind(hand) !== null;
+    activeMeldHandCache?.set(handCacheKey, result);
+    return result;
+  }
+  if (requireCanasta && !canFormCanastaFromHand(hand)) {
+    activeMeldHandCache?.set(handCacheKey, false);
+    return false;
+  }
 
   const tileMasks = hand.map((_, index) => 1n << BigInt(index));
   const meldKinds = new Map<bigint, ReturnType<typeof getMeldKind>>();
@@ -234,7 +254,10 @@ function canMeldHandCompletely(
       }
     }
   }
-  if (meldSupport.some((count) => count === 0)) return false;
+  if (meldSupport.some((count) => count === 0)) {
+    if (!budget || budget.remaining > 0) activeMeldHandCache?.set(handCacheKey, false);
+    return false;
+  }
 
   const results = new Map<string, boolean>();
   const canMeldRemaining = (remainingMask: bigint, hasCanasta: boolean): boolean => {
@@ -290,7 +313,9 @@ function canMeldHandCompletely(
     return canFinish;
   };
 
-  return canMeldRemaining((1n << BigInt(hand.length)) - 1n, false);
+  const result = canMeldRemaining((1n << BigInt(hand.length)) - 1n, false);
+  if (result || !budget || budget.remaining > 0) activeMeldHandCache?.set(handCacheKey, result);
+  return result;
 }
 
 function canFormCanastaFromHand(hand: Tile[]): boolean {
@@ -1209,16 +1234,27 @@ function canTakeDeadAfterMeldSequence(state: GameState, candidate: GameState, pl
     : undefined;
   const visited = new Set<string>();
   const canPlayOut = (current: GameState): boolean => {
+    const stateCacheKey = `take-dead|${getOwnSequenceStateKey(current, playerId)}`;
+    if (activeMeldSequenceStateCache) {
+      const cached = activeMeldSequenceStateCache.get(stateCacheKey);
+      if (cached !== undefined) return cached;
+    }
     if (!consumeMeldSearchNode(searchBudget)) return false;
     const hand = current.players[playerId].hand;
-    if (canMeldHandCompletely(hand, false, searchBudget)) return true;
+    if (canMeldHandCompletely(hand, false, searchBudget)) {
+      activeMeldSequenceStateCache?.set(stateCacheKey, true);
+      return true;
+    }
     if (hand.some((tile) =>
       tile.id !== current.restrictedDiscardTileId
       && canMeldHandCompletely(
         hand.filter((handTile) => handTile.id !== tile.id),
         false,
         searchBudget,
-      ))) return true;
+      ))) {
+      activeMeldSequenceStateCache?.set(stateCacheKey, true);
+      return true;
+    }
 
     const key = [
       hand.map((tile) => tile.id).sort().join(','),
@@ -1226,7 +1262,10 @@ function canTakeDeadAfterMeldSequence(state: GameState, candidate: GameState, pl
         .filter((meld) => meld.team === team)
         .map((meld) => `${meld.id}:${meld.tiles.map((tile) => tile.id).join(',')}`),
     ].join('|');
-    if (visited.has(key)) return false;
+    if (visited.has(key)) {
+      if (!searchBudget || searchBudget.remaining > 0) activeMeldSequenceStateCache?.set(stateCacheKey, false);
+      return false;
+    }
     visited.add(key);
 
     for (const meld of current.melds) {
@@ -1235,14 +1274,20 @@ function canTakeDeadAfterMeldSequence(state: GameState, candidate: GameState, pl
         if (!mayExtendMeld(meld, tile) || getCachedMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
         const extended = tryRuleAction(() => addToMeld(current, playerId, meld.id, [tile.id]));
         if (!extended) continue;
-        if (extended.players[playerId].deadTaken || canPlayOut(extended)) return true;
+        if (extended.players[playerId].deadTaken || canPlayOut(extended)) {
+          activeMeldSequenceStateCache?.set(stateCacheKey, true);
+          return true;
+        }
       }
     }
+    if (!searchBudget || searchBudget.remaining > 0) activeMeldSequenceStateCache?.set(stateCacheKey, false);
     return false;
   };
 
   const result = canPlayOut(candidate);
-  activeTakeDeadSequenceCache?.set(takeDeadCacheKey, result);
+  if (result || !searchBudget || searchBudget.remaining > 0) {
+    activeTakeDeadSequenceCache?.set(takeDeadCacheKey, result);
+  }
   return result;
 }
 
@@ -1269,11 +1314,22 @@ function canCloseAfterMeldSequence(state: GameState, playerId: number): boolean 
     : undefined;
   const visited = new Set<string>();
   const canPlayOut = (current: GameState): boolean => {
-    if (current.phase === 'round-over' || current.phase === 'match-over') return true;
+    const stateCacheKey = `close|${getOwnSequenceStateKey(current, playerId)}`;
+    if (activeMeldSequenceStateCache) {
+      const cached = activeMeldSequenceStateCache.get(stateCacheKey);
+      if (cached !== undefined) return cached;
+    }
+    if (current.phase === 'round-over' || current.phase === 'match-over') {
+      activeMeldSequenceStateCache?.set(stateCacheKey, true);
+      return true;
+    }
     if (!consumeMeldSearchNode(searchBudget)) return false;
     const hand = current.players[playerId].hand;
     const needsCanasta = !current.melds.some((meld) => meld.team === team && isCanasta(meld));
-    if (canMeldHandCompletely(hand, needsCanasta, searchBudget)) return true;
+    if (canMeldHandCompletely(hand, needsCanasta, searchBudget)) {
+      activeMeldSequenceStateCache?.set(stateCacheKey, true);
+      return true;
+    }
     if (hand.some((tile) =>
       tile.id !== current.restrictedDiscardTileId
       && canMeldHandCompletely(
@@ -1281,7 +1337,10 @@ function canCloseAfterMeldSequence(state: GameState, playerId: number): boolean 
         needsCanasta,
         searchBudget,
       )
-    )) return true;
+    )) {
+      activeMeldSequenceStateCache?.set(stateCacheKey, true);
+      return true;
+    }
 
     const key = [
       hand.map((tile) => tile.id).sort().join(','),
@@ -1289,7 +1348,10 @@ function canCloseAfterMeldSequence(state: GameState, playerId: number): boolean 
         .filter((meld) => meld.team === team)
         .map((meld) => `${meld.id}:${meld.tiles.map((tile) => tile.id).join(',')}`),
     ].join('|');
-    if (visited.has(key)) return false;
+    if (visited.has(key)) {
+      if (!searchBudget || searchBudget.remaining > 0) activeMeldSequenceStateCache?.set(stateCacheKey, false);
+      return false;
+    }
     visited.add(key);
 
     for (const meld of current.melds) {
@@ -1298,15 +1360,24 @@ function canCloseAfterMeldSequence(state: GameState, playerId: number): boolean 
         if (!mayExtendMeld(meld, tile) || getCachedMeldKind([...meld.tiles, tile]) !== meld.kind) continue;
         const extended = tryRuleAction(() => addToMeld(current, playerId, meld.id, [tile.id]));
         if (!extended) continue;
-        if (extended.phase === 'round-over' || extended.phase === 'match-over') return true;
-        if (canPlayOut(extended)) return true;
+        if (extended.phase === 'round-over' || extended.phase === 'match-over') {
+          activeMeldSequenceStateCache?.set(stateCacheKey, true);
+          return true;
+        }
+        if (canPlayOut(extended)) {
+          activeMeldSequenceStateCache?.set(stateCacheKey, true);
+          return true;
+        }
       }
     }
+    if (!searchBudget || searchBudget.remaining > 0) activeMeldSequenceStateCache?.set(stateCacheKey, false);
     return false;
   };
 
   const result = canPlayOut(state);
-  activeCloseSequenceCache?.set(closeCacheKey, result);
+  if (result || !searchBudget || searchBudget.remaining > 0) {
+    activeCloseSequenceCache?.set(closeCacheKey, result);
+  }
   return result;
 }
 
@@ -1600,12 +1671,16 @@ export function runComputerTurnSteps(
   const previousTakeDeadSequenceCache = activeTakeDeadSequenceCache;
   const previousCloseSequenceCacheStats = activeCloseSequenceCacheStats;
   const previousTakeDeadSequenceCacheStats = activeTakeDeadSequenceCacheStats;
+  const previousMeldHandCache = activeMeldHandCache;
+  const previousMeldSequenceStateCache = activeMeldSequenceStateCache;
   activeMeldKindCache = new Map();
   activeMeldKindCacheStats = { hits: 0, misses: 0 };
   activeCloseSequenceCache = new Map();
   activeTakeDeadSequenceCache = new Map();
   activeCloseSequenceCacheStats = { hits: 0, misses: 0 };
   activeTakeDeadSequenceCacheStats = { hits: 0, misses: 0 };
+  activeMeldHandCache = new Map();
+  activeMeldSequenceStateCache = new Map();
   try {
   const player = state.players[playerId];
   const team = player.team;
@@ -2379,6 +2454,8 @@ export function runComputerTurnSteps(
     takeDeadSequenceCacheSize: activeTakeDeadSequenceCache?.size,
     closeSequenceCache: activeCloseSequenceCacheStats,
     takeDeadSequenceCache: activeTakeDeadSequenceCacheStats,
+    meldHandCacheSize: activeMeldHandCache?.size,
+    meldSequenceStateCacheSize: activeMeldSequenceStateCache?.size,
     state: summarizeGameState(next),
   });
   return steps;
@@ -2389,6 +2466,8 @@ export function runComputerTurnSteps(
     activeTakeDeadSequenceCache = previousTakeDeadSequenceCache;
     activeCloseSequenceCacheStats = previousCloseSequenceCacheStats;
     activeTakeDeadSequenceCacheStats = previousTakeDeadSequenceCacheStats;
+    activeMeldHandCache = previousMeldHandCache;
+    activeMeldSequenceStateCache = previousMeldSequenceStateCache;
   }
 }
 
