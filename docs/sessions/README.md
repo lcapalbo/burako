@@ -6,6 +6,7 @@ Usá nombres descriptivos, preferentemente con fecha (`AAAA-MM-DD-tema.md`). No 
 
 ## Registro reciente
 
+- [Reglas rápidas y selector en el diálogo (2026-12-11)](./2026-12-11-reglas-rapidas-dialogo.md)
 - [Ajustes tacticos de IA, logs de presupuesto y persistencia de inicio (2026-12-11)](./2026-12-11-ia-escaleras-reserva-logs-persistencia.md)
 - [Animaciones de cierre y simplificación de diálogos (2026-12-11)](./2026-12-11-animaciones-final-dialogos.md)
 - [Optimización de cachés y secuencias de IA (2026-12-10)](./2026-12-10-optimizacion-cachés-secuencias-ia.md)
