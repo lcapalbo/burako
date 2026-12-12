@@ -22,6 +22,7 @@ type WelcomeScreenProps = {
   playerAvatar: PlayerAvatarValue;
   onPlayerAvatarChange: (avatar: PlayerAvatar) => void;
   avatarPersistenceError: string;
+  settingsPersistenceError: string;
   onBegin: () => void;
   onOpenRules: () => void;
   rulesDialogRef: RefObject<HTMLDialogElement>;
@@ -35,6 +36,7 @@ export function WelcomeScreen({
   playerAvatar,
   onPlayerAvatarChange,
   avatarPersistenceError,
+  settingsPersistenceError,
   onBegin,
   onOpenRules,
   rulesDialogRef,
@@ -116,6 +118,7 @@ export function WelcomeScreen({
               <button key={label} type="button" className={target === value ? 'target-option active' : 'target-option'} onClick={() => onTargetChange(value)}>{label}</button>
             ))}
           </div>
+          {settingsPersistenceError && <p className="avatar-persistence-error" role="status">{settingsPersistenceError}</p>}
         </div>
         <button className="start-button" type="button" onClick={onBegin}>Comenzar partida <span aria-hidden="true">→</span></button>
       </section>

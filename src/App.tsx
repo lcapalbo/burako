@@ -45,6 +45,8 @@ const SAVE_KEY = 'burako-local-game-v2';
 const LEGACY_SAVE_KEY = 'burako-local-game-v1';
 const SAVE_VERSION = 2;
 const PLAYER_AVATAR_KEY = 'burako-player-avatar-v1';
+const GAME_MODE_KEY = 'burako-game-mode-v1';
+const GAME_TARGET_KEY = 'burako-game-target-v1';
 const DEBUG_GAMES_KEY = 'burako-debug-games-v2';
 const AI_THINKING_DELAY_MS = 500;
 const COMPUTER_MOVE_DELAY_MS = 700;
@@ -134,6 +136,28 @@ function loadPlayerAvatar(): PlayerAvatarValue {
   } catch {
     return DEFAULT_PLAYER_AVATAR;
   }
+}
+
+function loadGameMode(): GameMode {
+  try {
+    const saved = window.localStorage.getItem(GAME_MODE_KEY);
+    return saved === 'pairs' ? 'pairs' : 'individual';
+  } catch {
+    return 'individual';
+  }
+}
+
+function loadGameTarget(): Target {
+  try {
+    const saved = window.localStorage.getItem(GAME_TARGET_KEY);
+    if (saved === 'cut') return 'cut';
+    if (saved === '2000') return 2000;
+    if (saved === '3000') return 3000;
+    if (saved === '5000') return 5000;
+  } catch {
+    return 2000;
+  }
+  return 2000;
 }
 
 function getDebugGameName(name: string): string {
@@ -248,9 +272,10 @@ export default function App() {
   const [game, setGame] = useState<GameState | null>(loadSavedGame);
   const [playerAvatar, setPlayerAvatar] = useState<PlayerAvatarValue>(loadPlayerAvatar);
   const [avatarPersistenceError, setAvatarPersistenceError] = useState('');
-  const [gameMode, setGameMode] = useState<GameMode>('individual');
+  const [settingsPersistenceError, setSettingsPersistenceError] = useState('');
+  const [gameMode, setGameMode] = useState<GameMode>(loadGameMode);
   const [revealHandsForDebug, setRevealHandsForDebug] = useState(false);
-  const [target, setTarget] = useState<Target>(2000);
+  const [target, setTarget] = useState<Target>(loadGameTarget);
   const [selection, setSelection] = useState<string[]>([]);
   const [recentlyChangedTileIds, setRecentlyChangedTileIds] = useState<string[]>([]);
   const [recentlyDiscardedTileIds, setRecentlyDiscardedTileIds] = useState<string[]>([]);
@@ -512,6 +537,17 @@ export default function App() {
       console.error('No se pudo guardar la selección del avatar.', issue);
     }
   }, [playerAvatar]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(GAME_MODE_KEY, gameMode);
+      window.localStorage.setItem(GAME_TARGET_KEY, String(target));
+      setSettingsPersistenceError('');
+    } catch (issue) {
+      setSettingsPersistenceError('No se pudieron guardar el modo y el objetivo en este dispositivo.');
+      console.error('No se pudieron guardar las preferencias de juego.', issue);
+    }
+  }, [gameMode, target]);
 
   useEffect(() => {
     if (!game || computerTurnInProgress || game.currentPlayer !== 0 || game.phase !== 'draw' || game.stock.length > 0) return;
@@ -904,6 +940,7 @@ export default function App() {
       playerAvatar={playerAvatar}
       onPlayerAvatarChange={setPlayerAvatar}
       avatarPersistenceError={avatarPersistenceError}
+      settingsPersistenceError={settingsPersistenceError}
       onBegin={begin}
       onOpenRules={openRules}
       rulesDialogRef={rulesDialogRef}
