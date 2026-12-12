@@ -143,6 +143,12 @@ function hasCheaperAlternativeRun(meld: Meld, availableTiles: Tile[]): boolean {
   return false;
 }
 
+function isShortRunWithMultipleWilds(meld: Pick<Meld, 'kind' | 'tiles'>): boolean {
+  return meld.kind === 'run'
+    && meld.tiles.length <= 4
+    && meld.tiles.filter(isWild).length > 1;
+}
+
 function getCentralRunMeld(tiles: Tile[]): Tile[] {
   if (tiles.length < 5 || tiles.length > 6 || getCachedMeldKind(tiles) !== 'run') return tiles;
   const ordered = [...tiles].sort((a, b) => a.value - b.value);
@@ -1670,6 +1676,15 @@ function getAllowedComputerMeld(
   const closesRoundByDiscard = () => meldClosesRound ??= meldActionClosesRound(candidate, playerId);
   const meld = candidate.melds[candidate.melds.length - 1];
   if (
+    meld
+    && isShortRunWithMultipleWilds(meld)
+    && !closesByPhase
+    && !takesDeadAfterMeld()
+    && !canTakeDeadAfterMeld()
+    && !closesRoundByDiscard()
+    && !closesRoundAfterMeld()
+  ) return null;
+  if (
     state.mode === 'pairs'
     && meld
     && hasCheaperAlternativeRun(meld, availableTiles)
@@ -2295,6 +2310,10 @@ export function runComputerTurnSteps(
       currentHand,
     ) !== null || (
       canUseWildMeldAtEmptyStock
+      && !(
+        getCachedMeldKind(tiles) === 'run'
+        && isShortRunWithMultipleWilds({ kind: 'run', tiles })
+      )
       && !(
         next.mode === 'pairs'
         && getCachedMeldKind(tiles) === 'run'

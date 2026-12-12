@@ -2314,6 +2314,42 @@ describe('turnos de la computadora', () => {
     assert.ok(twos.every((two) => twoSteps.at(-1).players[1].hand.some((item) => item.id === two.id)));
   });
 
+  it('no baja escaleras de 3 o 4 fichas con dos comodines si no ayudan a tomar el muerto o cerrar', () => {
+    for (const mode of ['individual', 'pairs']) {
+      for (const extraWild of [
+        tile(`short-double-wild-joker-${mode}`, null, 0, 'joker'),
+        tile(`short-double-wild-two-${mode}`, 'green', 2),
+      ]) {
+        for (const length of [3, 4]) {
+          const naturalTwo = tile(`short-double-wild-natural-two-${mode}-${extraWild.id}-${length}`, 'blue', 2);
+          const four = tile(`short-double-wild-four-${mode}-${extraWild.id}-${length}`, 'blue', 4);
+          const five = tile(`short-double-wild-five-${mode}-${extraWild.id}-${length}`, 'blue', 5);
+          const hand = [
+            naturalTwo,
+            four,
+            ...(length === 4 ? [five] : []),
+            extraWild,
+            tile(`short-double-wild-unmatched-one-${mode}-${extraWild.id}-${length}`, 'red', 11),
+            tile(`short-double-wild-unmatched-two-${mode}-${extraWild.id}-${length}`, 'yellow', 9),
+            tile(`short-double-wild-unmatched-three-${mode}-${extraWild.id}-${length}`, 'green', 12),
+          ];
+          const steps = runComputerTurnSteps(computerState({
+            hand,
+            phase: 'play',
+            mode,
+          }));
+
+          assert.equal(steps.some((step) => step.melds.some((meld) =>
+            meld.kind === 'run'
+            && meld.tiles.length <= 4
+            && [naturalTwo, extraWild].every((wild) =>
+              meld.tiles.some((meldTile) => meldTile.id === wild.id)))), false,
+          `${mode}: no debe bajar una escalera de ${length} fichas con #2 natural y ${extraWild.kind}`);
+        }
+      }
+    }
+  });
+
   it('en parejas baja las escaleras con comodín requerido y reserva el que no hace falta', () => {
     const makeState = (values, mode = 'pairs') => {
       const runTiles = values.map((value, index) => value === null
