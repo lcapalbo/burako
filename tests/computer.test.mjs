@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { createGame as createGameWithRandomStarter, getMeldKind, isCanasta, isPureMeld } from '../.test-build/game.js';
 import { AI_PROFILES, DEFAULT_AI_PREFERENCES } from '../.test-build/aiProfiles.js';
 import { chooseDiscard, findBestMeld, runComputerTurn, runComputerTurnSteps } from '../.test-build/computer.js';
+import { setGameDebugEnabled } from '../.test-build/diagnostics.js';
 
 const tile = (id, color, value, kind = 'number') => ({ id, color, value, kind });
 const createGame = (target = 2000, random = Math.random, scores = [0, 0], round = 1, starter = 0, mode = 'individual') =>
@@ -169,6 +170,37 @@ const exhaustiveBestMeld = (hand) => {
 };
 
 describe('búsqueda de juegos', () => {
+  it('registra el agotamiento de presupuesto solo con los logs de depuración habilitados', () => {
+    const originalInfo = console.info;
+    const logged = [];
+    const budget = () => ({
+      remaining: 0,
+      limit: 500,
+      type: 'large-hand-meld-search',
+      method: 'findBestMeld (test)',
+      exhaustionReported: false,
+    });
+
+    try {
+      console.info = (...args) => logged.push(args);
+      setGameDebugEnabled(false);
+      findBestMeld([], () => true, DEFAULT_AI_PREFERENCES, budget());
+      assert.equal(logged.length, 0);
+
+      setGameDebugEnabled(true);
+      findBestMeld([], () => true, DEFAULT_AI_PREFERENCES, budget());
+      assert.equal(logged.length, 1);
+      assert.equal(logged[0][0], '[Burako] computer:budget-exhausted');
+      assert.deepEqual(logged[0][1], {
+        budgetType: 'large-hand-meld-search',
+        method: 'findBestMeld (test)',
+        limit: 500,
+      });
+    } finally {
+      setGameDebugEnabled(false);
+      console.info = originalInfo;
+    }
+  });
   it('conserva los resultados de la búsqueda exhaustiva con piernas, escaleras y comodines', () => {
     const hands = [
       [tile('unrelated-blue-1', 'blue', 1), tile('unrelated-green-9', 'green', 9), tile('unrelated-red-5', 'red', 5), tile('unrelated-yellow-11', 'yellow', 11)],

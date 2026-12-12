@@ -62,6 +62,10 @@ type MeldExtensionPlan = {
 
 type MeldPlanSearchBudget = {
   remaining: number;
+  limit: number;
+  type: string;
+  method: string;
+  exhaustionReported: boolean;
 };
 
 type MeldKindCacheStats = {
@@ -102,9 +106,26 @@ function getCachedMeldKind(tiles: Tile[]): ReturnType<typeof getMeldKind> {
 
 function consumeMeldSearchNode(budget?: MeldPlanSearchBudget): boolean {
   if (!budget) return true;
-  if (budget.remaining <= 0) return false;
+  if (budget.remaining <= 0) {
+    reportBudgetExhaustion(budget);
+    return false;
+  }
   budget.remaining -= 1;
   return true;
+}
+
+function createMeldPlanSearchBudget(limit: number, type: string, method: string): MeldPlanSearchBudget {
+  return { remaining: limit, limit, type, method, exhaustionReported: false };
+}
+
+function reportBudgetExhaustion(budget: MeldPlanSearchBudget): void {
+  if (budget.exhaustionReported) return;
+  budget.exhaustionReported = true;
+  logGameDebug('computer:budget-exhausted', {
+    budgetType: budget.type,
+    method: budget.method,
+    limit: budget.limit,
+  });
 }
 
 function isNaturalMeld(tiles: Tile[]): boolean {
@@ -478,7 +499,10 @@ function findMeldToRetain(
       }
     }
     for (let index = start; index < hand.length; index += 1) {
-      if (budget && budget.remaining <= 0) return;
+      if (budget && budget.remaining <= 0) {
+        reportBudgetExhaustion(budget);
+        return;
+      }
       if (!canStillFormMeld(selected, hand[index])) continue;
       selected.push(hand[index]);
       if (budget) budget.remaining -= 1;
@@ -669,18 +693,32 @@ function collectDiscardMeldCandidates(
   maxNodes: number,
   target: GameState['target'],
   hasCanastaBeforeLift: boolean,
+  method: string,
 ): DiscardMeldCandidate[] {
   const tileIndexes = new Map(tiles.map((tile, index) => [tile.id, index]));
   const candidates = new Map<string, DiscardMeldCandidate>();
   const nodesPerRunCategory = Math.ceil(maxNodes * 0.7 / COLORS.length);
   const nodesPerLegCategory = Math.ceil(maxNodes * 0.3 / 13);
   let totalNodes = 0;
+  let exhaustionReported = false;
+  const reportExhaustion = (budgetType: string, method: string, limit: number) => {
+    if (exhaustionReported) return;
+    exhaustionReported = true;
+    logGameDebug('computer:budget-exhausted', { budgetType, method, limit });
+  };
 
-  const searchCategory = (categoryTiles: Tile[], maxCategoryNodes: number) => {
+  const searchCategory = (categoryTiles: Tile[], maxCategoryNodes: number, category: string) => {
     let categoryNodes = 0;
     const selected: Tile[] = [];
     const search = (start: number): void => {
-      if (categoryNodes >= maxCategoryNodes || totalNodes >= maxNodes) return;
+      if (categoryNodes >= maxCategoryNodes || totalNodes >= maxNodes) {
+        reportExhaustion(
+          totalNodes >= maxNodes ? 'discard-meld-candidate-search' : 'discard-meld-category-search',
+          `${method} (${category})`,
+          totalNodes >= maxNodes ? maxNodes : maxCategoryNodes,
+        );
+        return;
+      }
       categoryNodes += 1;
       totalNodes += 1;
 
@@ -705,7 +743,14 @@ function collectDiscardMeldCandidates(
 
       if (selected.length >= MAX_DISCARD_MELD_SIZE) return;
       for (let index = start; index < categoryTiles.length; index += 1) {
-        if (categoryNodes >= maxCategoryNodes || totalNodes >= maxNodes) return;
+        if (categoryNodes >= maxCategoryNodes || totalNodes >= maxNodes) {
+          reportExhaustion(
+            totalNodes >= maxNodes ? 'discard-meld-candidate-search' : 'discard-meld-category-search',
+            `${method} (${category})`,
+            totalNodes >= maxNodes ? maxNodes : maxCategoryNodes,
+          );
+          return;
+        }
         const tile = categoryTiles[index];
         if (!canStillFormMeld(selected, tile)) continue;
         selected.push(tile);
@@ -724,11 +769,11 @@ function collectDiscardMeldCandidates(
 
   for (const color of COLORS) {
     searchCategory(orderTiles(tiles.filter((tile) =>
-      isWild(tile) || tile.color === color)), nodesPerRunCategory);
+      isWild(tile) || tile.color === color)), nodesPerRunCategory, `run-${color}`);
   }
   for (let value = 1; value <= 13; value += 1) {
     searchCategory(orderTiles(tiles.filter((tile) =>
-      tile.kind === 'joker' || tile.value === 2 || tile.value === value)), nodesPerLegCategory);
+      tile.kind === 'joker' || tile.value === 2 || tile.value === value)), nodesPerLegCategory, `set-${value}`);
   }
 
   return [...candidates.values()];
@@ -874,6 +919,7 @@ function evaluateDiscardPile(
     MAX_DISCARD_EVALUATION_NODES - MAX_DISCARD_BASELINE_EVALUATION_NODES,
     state.target,
     hasCanasta,
+    'evaluateDiscardPile (lifted hand)',
   );
   const handCandidates = collectDiscardMeldCandidates(
     hand,
@@ -883,6 +929,7 @@ function evaluateDiscardPile(
     MAX_DISCARD_BASELINE_EVALUATION_NODES,
     state.target,
     hasCanasta,
+    'evaluateDiscardPile (current hand)',
   );
   const liftedValue = getBestDiscardMeldPlanValue(
     liftedCandidates,
@@ -929,6 +976,7 @@ function evaluateEmptyStockDiscardPile(
     MAX_DISCARD_EVALUATION_NODES,
     state.target,
     hasCanastaBeforeLift,
+    'evaluateEmptyStockDiscardPile',
   ).flatMap((candidate) => {
     const tiles = candidate.tileIds
       .map((tileId) => tilesById.get(tileId))
@@ -1274,7 +1322,11 @@ function canTakeDeadAfterMeldSequence(state: GameState, candidate: GameState, pl
   }
 
   const searchBudget = candidate.players[playerId].hand.length > 14
-    ? { remaining: MAX_LARGE_HAND_COMPLETION_SEARCH_NODES }
+    ? createMeldPlanSearchBudget(
+      MAX_LARGE_HAND_COMPLETION_SEARCH_NODES,
+      'large-hand-completion-search',
+      'canTakeDeadAfterMeldSequence',
+    )
     : undefined;
   const visited = new Set<string>();
   const canPlayOut = (current: GameState): boolean => {
@@ -1354,7 +1406,11 @@ function canCloseAfterMeldSequence(state: GameState, playerId: number): boolean 
   }
 
   const searchBudget = player.hand.length > 14
-    ? { remaining: MAX_LARGE_HAND_COMPLETION_SEARCH_NODES }
+    ? createMeldPlanSearchBudget(
+      MAX_LARGE_HAND_COMPLETION_SEARCH_NODES,
+      'large-hand-completion-search',
+      'canCloseAfterMeldSequence',
+    )
     : undefined;
   const visited = new Set<string>();
   const canPlayOut = (current: GameState): boolean => {
@@ -1549,11 +1605,17 @@ function findBestMeldExtensionPlan(
       || Number(b.kind === 'run') - Number(a.kind === 'run'));
 
   for (const meld of orderedMelds) {
-    if (budget.remaining <= 0) break;
+    if (budget.remaining <= 0) {
+      reportBudgetExhaustion(budget);
+      break;
+    }
     const visited = new Set<string>();
     let bestPlanForMeld: MeldExtensionPlan | null = null;
     const search = (current: GameState, addedTileIds: string[]): void => {
-      if (budget.remaining <= 0) return;
+      if (budget.remaining <= 0) {
+        reportBudgetExhaustion(budget);
+        return;
+      }
       budget.remaining -= 1;
 
       const currentMeld = current.melds.find((candidateMeld) => candidateMeld.id === meld.id);
@@ -1609,7 +1671,10 @@ function findBestMeldExtensionPlan(
           && bestPlanForMeld.isPure
           && (!requireRoundClose || bestPlanForMeld.closesRound)
         ) return;
-        if (budget.remaining <= 0) return;
+        if (budget.remaining <= 0) {
+          reportBudgetExhaustion(budget);
+          return;
+        }
       }
     };
 
@@ -1855,7 +1920,11 @@ export function runComputerTurnSteps(
       playerId,
       liftedForDead.melds.filter((meld) => meld.team === team),
       [...hand, ...discardTiles],
-      { remaining: MAX_MELD_EXTENSION_PLAN_SEARCH_NODES },
+      createMeldPlanSearchBudget(
+        MAX_MELD_EXTENSION_PLAN_SEARCH_NODES,
+        'meld-extension-plan-search',
+        'findBestMeldExtensionPlan (discard pile candidate)',
+      ),
       false,
       discardTileIds,
       true,
@@ -1867,7 +1936,11 @@ export function runComputerTurnSteps(
       playerId,
       liftedForDead.melds.filter((meld) => meld.team === team),
       hand,
-      { remaining: MAX_MELD_EXTENSION_PLAN_SEARCH_NODES },
+      createMeldPlanSearchBudget(
+        MAX_MELD_EXTENSION_PLAN_SEARCH_NODES,
+        'meld-extension-plan-search',
+        'findBestMeldExtensionPlan (current hand baseline)',
+      ),
       false,
       undefined,
       true,
@@ -2037,7 +2110,11 @@ export function runComputerTurnSteps(
 
   let retainedForManipulation: Set<string> | null = null;
   let plannedMeldExtension: MeldExtensionPlan | null = null;
-  const meldExtensionPlanBudget = { remaining: MAX_MELD_EXTENSION_PLAN_SEARCH_NODES };
+  const meldExtensionPlanBudget = createMeldPlanSearchBudget(
+    MAX_MELD_EXTENSION_PLAN_SEARCH_NODES,
+    'meld-extension-plan-search',
+    'runComputerTurnSteps (planned meld extension)',
+  );
   while (next.phase === 'play' && next.currentPlayer === playerId) {
     const currentHand = next.players[playerId].hand;
     const ownMelds = next.melds.filter((meld) => meld.team === team);
@@ -2350,7 +2427,9 @@ export function runComputerTurnSteps(
         currentHand,
         isAllowedMeld,
         preferences,
-        currentHand.length > 14 ? { remaining: MAX_LARGE_HAND_MELD_SEARCH_NODES } : undefined,
+        currentHand.length > 14
+          ? createMeldPlanSearchBudget(MAX_LARGE_HAND_MELD_SEARCH_NODES, 'large-hand-meld-search', 'findBestMeld (canasta prioritization)')
+          : undefined,
       )
       : null;
     const prioritizeNewMeld = bestMeldForCurrentHand !== null;
@@ -2443,7 +2522,9 @@ export function runComputerTurnSteps(
         && isNaturalMeld(tiles)
         && isAllowedMeld(tiles),
       preferences,
-      currentHand.length > 14 ? { remaining: MAX_LARGE_HAND_MELD_SEARCH_NODES } : undefined,
+      currentHand.length > 14
+        ? createMeldPlanSearchBudget(MAX_LARGE_HAND_MELD_SEARCH_NODES, 'large-hand-meld-search', 'findBestMeld (natural canasta)')
+        : undefined,
     );
     if (naturalCanasta) {
       const candidate = tryRuleAction(() => layMeld(
@@ -2475,7 +2556,9 @@ export function runComputerTurnSteps(
         (tiles) => tryRuleAction(() => layMeld(next, playerId, tiles.map((tile) => tile.id))) !== null,
         isAllowedMeld,
         preferences,
-        currentHand.length > 14 ? { remaining: MAX_RETAINED_MELD_SEARCH_NODES } : undefined,
+        currentHand.length > 14
+          ? createMeldPlanSearchBudget(MAX_RETAINED_MELD_SEARCH_NODES, 'retained-meld-search', 'findMeldToRetain')
+          : undefined,
       );
       if (retained) {
         retainedForManipulation = new Set(retained.map((tile) => tile.id));
@@ -2496,11 +2579,13 @@ export function runComputerTurnSteps(
           : availableHand,
         (tiles) => isNaturalMeld(tiles) && isAllowedMeld(tiles),
         preferences,
-        {
-          remaining: preferences.manipulateOpponentOnSinglePlay
+        createMeldPlanSearchBudget(
+          preferences.manipulateOpponentOnSinglePlay
             ? MAX_LARGE_HAND_MELD_SEARCH_NODES * 10
             : MAX_LARGE_HAND_MELD_SEARCH_NODES,
-        },
+          'large-hand-meld-search',
+          'findBestMeld (natural meld from large hand)',
+        ),
       )
       : null;
     const naturalMeldToLay = naturalMeld ? getCentralRunMeld(naturalMeld) : null;
@@ -2529,7 +2614,9 @@ export function runComputerTurnSteps(
         availableHand,
         isAllowedMeld,
         preferences,
-        availableHand.length > 14 ? { remaining: MAX_LARGE_HAND_MELD_SEARCH_NODES } : undefined,
+        availableHand.length > 14
+          ? createMeldPlanSearchBudget(MAX_LARGE_HAND_MELD_SEARCH_NODES, 'large-hand-meld-search', 'findBestMeld (best meld)')
+          : undefined,
       );
     if (best) {
       const layMeldProbability = prioritizeNewMeld
