@@ -2,6 +2,8 @@
 
 Aplicación web para jugar Burako de forma local contra la computadora. Las reglas acordadas para esta mesa están en [reglas-burako.md](reglas-burako.md).
 
+La aplicación también publica una [guía de reglas del Burako](https://lcapalbo.github.io/burako/reglas/) con información indexable para buscadores.
+
 ## Requisitos
 
 - Node.js y npm instalados.

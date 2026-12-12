@@ -1,11 +1,42 @@
+import { readFile } from 'node:fs/promises';
+import { createElement } from 'react';
+import ReactMarkdown from 'react-markdown';
+import { renderToStaticMarkup } from 'react-dom/server';
+import remarkGfm from 'remark-gfm';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+function renderRulesMarkdown() {
+  return {
+    name: 'render-rules-markdown',
+    transformIndexHtml: {
+      order: 'pre' as const,
+      async handler(html: string) {
+        if (!html.includes('<!-- RULES_MARKDOWN -->')) {
+          return html;
+        }
+
+        const markdown = await readFile(new URL('./reglas-burako.md', import.meta.url), 'utf8');
+        const renderedMarkdown = renderToStaticMarkup(
+          createElement(ReactMarkdown, { remarkPlugins: [remarkGfm], children: markdown }),
+        );
+        return html.replace('<!-- RULES_MARKDOWN -->', renderedMarkdown);
+      },
+    },
+  };
+}
+
 export default defineConfig(({ command, mode }) => ({
   base: command === 'build' || mode === 'production' ? '/burako/' : '/',
+  build: {
+    rollupOptions: {
+      input: ['index.html', 'reglas/index.html'],
+    },
+  },
   plugins: [
     react(),
+    renderRulesMarkdown(),
     VitePWA({
       registerType: 'prompt',
       injectRegister: 'script',
