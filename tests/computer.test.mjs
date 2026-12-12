@@ -7,6 +7,13 @@ import { chooseDiscard, findBestMeld, runComputerTurn, runComputerTurnSteps } fr
 const tile = (id, color, value, kind = 'number') => ({ id, color, value, kind });
 const createGame = (target = 2000, random = Math.random, scores = [0, 0], round = 1, starter = 0, mode = 'individual') =>
   createGameWithRandomStarter(target, random, scores, round, starter, undefined, mode);
+const runWildPreferences = (probability = 1) => ({
+  ...DEFAULT_AI_PREFERENCES,
+  layMeldProbability: 1,
+  layMeldProbabilityForPairs: 1,
+  reserveUnneededRunWildProbability: probability,
+  reserveUnneededRunWildProbabilityForPairs: probability,
+});
 const computerState = ({ hand, melds = [], stock = [], discard = [], deadTaken = false, deadPiles = [[], []], opponentHand, opponentDeadTaken = false, phase = 'draw', restrictedDiscardTileId = null, mode = 'individual', target = 2000 }) => {
   const initial = createGame(target, () => 0.5, [0, 0], 1, 0, mode);
   const players = [...initial.players];
@@ -1202,7 +1209,11 @@ describe('turnos de la computadora', () => {
       stock: [tile('computer-wild-stock', 'blue', 4)],
     });
 
-    const steps = runComputerTurnSteps(state);
+    const steps = runComputerTurnSteps(
+      state,
+      { ...DEFAULT_AI_PREFERENCES, layMeldProbability: 0 },
+      () => 0.99,
+    );
     const meld = steps.flatMap((step) => step.melds).find((candidate) => candidate.tiles.some((item) => item.id === joker.id));
 
     assert.equal(steps[0].discard.length, 0);
@@ -2305,7 +2316,11 @@ describe('turnos de la computadora', () => {
       phase: 'play',
     });
 
-    const jokerSteps = runComputerTurnSteps(jokerRun);
+    const jokerSteps = runComputerTurnSteps(
+      jokerRun,
+      { ...DEFAULT_AI_PREFERENCES, layMeldProbability: 0 },
+      () => 0.99,
+    );
     const twoSteps = runComputerTurnSteps(twoLeg);
 
     assert.equal(jokerSteps.some((step) => step.melds.length > 0), false);
@@ -2350,8 +2365,8 @@ describe('turnos de la computadora', () => {
     }
   });
 
-  it('en parejas baja las escaleras con comodín requerido y reserva el que no hace falta', () => {
-    const makeState = (values, mode = 'pairs') => {
+  it('baja escaleras con comodín requerido y reserva el que no hace falta', () => {
+    const makeState = (values, mode) => {
       const runTiles = values.map((value, index) => value === null
         ? tile(`pair-wild-joker-${values.join('-')}-${index}`, null, 0, 'joker')
         : tile(`pair-wild-run-${values.join('-')}-${index}`, value === 2 ? 'blue' : 'red', value));
@@ -2374,125 +2389,169 @@ describe('turnos de la computadora', () => {
     const containsFullRun = (steps, runTiles) => steps.some((step) => step.melds.some((meld) =>
       runTiles.every((runTile) => meld.tiles.some((item) => item.id === runTile.id))));
     const allowedSequences = [[5, 2, 7], [2, 5, 6], [4, 5, 2, 7]];
-    for (const sequence of allowedSequences) {
-      const { runTiles, state } = makeState(sequence);
-      const steps = runComputerTurnSteps(state);
-      assert.equal(containsFullRun(steps, runTiles), true, `Debe bajar la escalera ${sequence.join('-')}`);
+    for (const mode of ['pairs', 'individual']) {
+      for (const sequence of allowedSequences) {
+        const { runTiles, state } = makeState(sequence, mode);
+        const steps = runComputerTurnSteps(state, runWildPreferences());
+        assert.equal(containsFullRun(steps, runTiles), true, `${mode}: debe bajar la escalera ${sequence.join('-')}`);
+      }
+
+      for (const sequence of [[4, 5, 6, 2], [2, 4, 5, 6]]) {
+        const { runTiles, state } = makeState(sequence, mode);
+        const steps = runComputerTurnSteps(state, runWildPreferences());
+        assert.equal(containsFullRun(steps, runTiles), false, `${mode}: debe reservar el comodín de ${sequence.join('-')}`);
+      }
+
+      for (const sequence of [[5, null, 7], [null, 5, 6], [4, 5, null, 7]]) {
+        const { runTiles, state } = makeState(sequence, mode);
+        const steps = runComputerTurnSteps(state, runWildPreferences());
+        assert.equal(containsFullRun(steps, runTiles), true, `${mode}: debe usar el comodín requerido de ${sequence.join('-')}`);
+      }
+
+      for (const sequence of [[4, 5, 6, null], [null, 5, 6, 7]]) {
+        const { runTiles, state } = makeState(sequence, mode);
+        const steps = runComputerTurnSteps(state, runWildPreferences());
+        assert.equal(containsFullRun(steps, runTiles), false, `${mode}: debe reservar el comodín de ${sequence.join('-')}`);
+      }
     }
 
-    for (const sequence of [[4, 5, 6, 2], [2, 4, 5, 6]]) {
-      const { runTiles, state } = makeState(sequence);
-      const steps = runComputerTurnSteps(state);
-      assert.equal(containsFullRun(steps, runTiles), false, `Debe reservar el comodín de ${sequence.join('-')}`);
-    }
-
-    for (const sequence of [[5, null, 7], [null, 5, 6], [4, 5, null, 7]]) {
-      const { runTiles, state } = makeState(sequence);
-      const steps = runComputerTurnSteps(state);
-      assert.equal(containsFullRun(steps, runTiles), true, `Debe usar el comodín requerido de ${sequence.join('-')}`);
-    }
-
-    for (const sequence of [[4, 5, 6, null], [null, 5, 6, 7]]) {
-      const { runTiles, state } = makeState(sequence);
-      const steps = runComputerTurnSteps(state);
-      assert.equal(containsFullRun(steps, runTiles), false, `Debe reservar el comodín de ${sequence.join('-')}`);
-    }
-
-    const individual = runComputerTurnSteps(makeState([5, 2, 7], 'individual').state);
-    assert.equal(individual.some((step) => step.melds.length > 0), false);
+    const individual = runComputerTurnSteps(makeState([5, 2, 7], 'individual').state, runWildPreferences());
+    assert.equal(individual.some((step) => step.melds.length > 0), true);
   });
 
-  it('en parejas reserva el comodín adicional cuando 2,4,5 ya forma una escalera', () => {
+  it('aplica la probabilidad del perfil al reservar comodines prescindibles en escaleras', () => {
+    for (const mode of ['pairs', 'individual']) {
+      const naturalTwo = tile(`run-reserve-probability-natural-two-${mode}`, 'red', 2);
+      const wild = tile(`run-reserve-probability-wild-${mode}`, null, 0, 'joker');
+      const runTiles = [
+        naturalTwo,
+        tile(`run-reserve-probability-four-${mode}`, 'red', 4),
+        tile(`run-reserve-probability-five-${mode}`, 'red', 5),
+        tile(`run-reserve-probability-six-${mode}`, 'red', 6),
+        wild,
+      ];
+      const state = computerState({
+        hand: [
+          ...runTiles,
+          tile(`run-reserve-probability-unmatched-one-${mode}`, 'blue', 11),
+          tile(`run-reserve-probability-unmatched-two-${mode}`, 'yellow', 12),
+          tile(`run-reserve-probability-unmatched-three-${mode}`, 'green', 10),
+          tile(`run-reserve-probability-unmatched-four-${mode}`, 'red', 9),
+        ],
+        phase: 'play',
+        mode,
+      });
+      const meldsWhenReserving = runComputerTurnSteps(state, runWildPreferences(0.5), () => 0)
+        .flatMap((step) => step.melds);
+      const meldsWhenNotReserving = runComputerTurnSteps(state, runWildPreferences(0.5), () => 0.9)
+        .flatMap((step) => step.melds);
+
+      assert.equal(meldsWhenReserving.some((meld) =>
+        meld.kind === 'run' && runTiles.every((runTile) =>
+          meld.tiles.some((item) => item.id === runTile.id))), false, mode);
+      assert.equal(meldsWhenNotReserving.some((meld) =>
+        meld.kind === 'run' && runTiles.every((runTile) =>
+          meld.tiles.some((item) => item.id === runTile.id))), true, mode);
+    }
+  });
+
+  it('reserva el comodín adicional cuando con uno solo ya forma una escalera', () => {
     const wilds = [
       tile('pair-natural-two-special-joker', null, 0, 'joker'),
       tile('pair-natural-two-off-color-two', 'green', 2),
     ];
 
-    for (const wild of wilds) {
-      const naturalTwo = tile(`pair-natural-two-${wild.id}`, 'blue', 2);
-      const four = tile(`pair-natural-four-${wild.id}`, 'blue', 4);
-      const five = tile(`pair-natural-five-${wild.id}`, 'blue', 5);
-      const state = computerState({
-        hand: [
-          wild,
-          naturalTwo,
-          four,
-          five,
-          tile(`pair-natural-unmatched-${wild.id}`, 'red', 11),
-          tile(`pair-natural-unmatched-two-${wild.id}`, 'green', 12),
-          tile(`pair-natural-unmatched-three-${wild.id}`, 'yellow', 9),
-        ],
-        phase: 'play',
-        mode: 'pairs',
-      });
-      const steps = runComputerTurnSteps(state);
-      const runs = steps.flatMap((step) => step.melds).filter((meld) =>
-        meld.kind === 'run'
-        && [naturalTwo, four, five].every((item) =>
-          meld.tiles.some((meldTile) => meldTile.id === item.id)));
+    for (const mode of ['pairs', 'individual']) {
+      for (const wild of wilds) {
+        const naturalTwo = tile(`pair-natural-two-${mode}-${wild.id}`, 'blue', 2);
+        const four = tile(`pair-natural-four-${mode}-${wild.id}`, 'blue', 4);
+        const five = tile(`pair-natural-five-${mode}-${wild.id}`, 'blue', 5);
+        const state = computerState({
+          hand: [
+            wild,
+            naturalTwo,
+            four,
+            five,
+            tile(`pair-natural-unmatched-${mode}-${wild.id}`, 'red', 11),
+            tile(`pair-natural-unmatched-two-${mode}-${wild.id}`, 'green', 12),
+            tile(`pair-natural-unmatched-three-${mode}-${wild.id}`, 'yellow', 9),
+          ],
+          phase: 'play',
+          mode,
+        });
+        const steps = runComputerTurnSteps(state, runWildPreferences());
+        const runs = steps.flatMap((step) => step.melds).filter((meld) =>
+          meld.kind === 'run'
+          && [naturalTwo, four, five].every((item) =>
+            meld.tiles.some((meldTile) => meldTile.id === item.id)));
 
-      assert.ok(runs.some((meld) => meld.tiles.length === 3));
-      assert.ok(runs.every((meld) => !meld.tiles.some((item) => item.id === wild.id)));
-      assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === wild.id));
+        assert.ok(runs.some((meld) => meld.tiles.length === 3), mode);
+        assert.ok(runs.every((meld) => !meld.tiles.some((item) => item.id === wild.id)), mode);
+        assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === wild.id), mode);
+      }
     }
   });
 
-  it('en parejas reserva el #2 aunque pueda bajarlo en su posición natural', () => {
+  it('reserva el #2 aunque pueda bajarlo en su posición natural', () => {
     const wilds = [
       tile('pair-natural-alternative-joker', null, 0, 'joker'),
       tile('pair-natural-alternative-off-color-two', 'green', 2),
     ];
 
-    for (const wild of wilds) {
-      const naturalTiles = [2, 3, 4, 5].map((value) =>
-        tile(`pair-natural-alternative-${wild.id}-${value}`, 'blue', value));
-      const steps = runComputerTurnSteps(computerState({
-        hand: [
-          wild,
-          ...naturalTiles,
-          tile(`pair-natural-alternative-unmatched-${wild.id}`, 'red', 11),
-          tile(`pair-natural-alternative-unmatched-two-${wild.id}`, 'yellow', 9),
-        ],
-        phase: 'play',
-        mode: 'pairs',
-      }));
-      const naturalRun = steps.flatMap((step) => step.melds).find((meld) =>
-        meld.kind === 'run'
-        && naturalTiles.slice(1).every((item) =>
-          meld.tiles.some((meldTile) => meldTile.id === item.id)));
+    for (const mode of ['pairs', 'individual']) {
+      for (const wild of wilds) {
+        const naturalTiles = [2, 3, 4, 5].map((value) =>
+          tile(`pair-natural-alternative-${mode}-${wild.id}-${value}`, 'blue', value));
+        const steps = runComputerTurnSteps(computerState({
+          hand: [
+            wild,
+            ...naturalTiles,
+            tile(`pair-natural-alternative-unmatched-${mode}-${wild.id}`, 'red', 11),
+            tile(`pair-natural-alternative-unmatched-two-${mode}-${wild.id}`, 'yellow', 9),
+          ],
+          phase: 'play',
+          mode,
+        }), runWildPreferences());
+        const naturalRun = steps.flatMap((step) => step.melds).find((meld) =>
+          meld.kind === 'run'
+          && naturalTiles.slice(1).every((item) =>
+            meld.tiles.some((meldTile) => meldTile.id === item.id)));
 
-      assert.ok(naturalRun);
-      assert.equal(naturalRun.tiles.length, 3);
-      assert.ok(!naturalRun.tiles.some((item) => item.id === naturalTiles[0].id));
-      assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === naturalTiles[0].id));
-      assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === wild.id));
+        assert.ok(naturalRun, mode);
+        assert.equal(naturalRun.tiles.length, 3);
+        assert.ok(!naturalRun.tiles.some((item) => item.id === naturalTiles[0].id));
+        assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === naturalTiles[0].id));
+        assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === wild.id));
+      }
     }
   });
 
-  it('en parejas permite la canasta de escalera con #2 natural y comodín especial o #2 de otro color', () => {
+  it('permite la canasta de escalera con #2 natural y comodín especial o #2 de otro color', () => {
     const wilds = [
       tile('pair-natural-canasta-joker', null, 0, 'joker'),
       tile('pair-natural-canasta-off-color-two', 'green', 2),
     ];
 
-    for (const wild of wilds) {
-      const naturalTiles = [2, 3, 4, 5, 6, 8].map((value) =>
-        tile(`pair-natural-canasta-${wild.id}-${value}`, 'blue', value));
-      const steps = runComputerTurnSteps(computerState({
-        hand: [...naturalTiles, wild],
-        phase: 'play',
-        mode: 'pairs',
-      }));
+    for (const mode of ['pairs', 'individual']) {
+      for (const wild of wilds) {
+        const naturalTiles = [2, 3, 4, 5, 6, 8].map((value) =>
+          tile(`pair-natural-canasta-${mode}-${wild.id}-${value}`, 'blue', value));
+        const steps = runComputerTurnSteps(computerState({
+          hand: [...naturalTiles, wild],
+          phase: 'play',
+          mode,
+        }), runWildPreferences());
 
-      assert.ok(steps.some((step) => step.melds.some((meld) =>
-        meld.kind === 'run'
-        && isCanasta(meld)
-        && meld.tiles.some((item) => item.id === wild.id)
-        && meld.tiles.some((item) => item.id === naturalTiles[0].id))));
+        assert.ok(steps.some((step) => step.melds.some((meld) =>
+          meld.kind === 'run'
+          && isCanasta(meld)
+          && meld.tiles.some((item) => item.id === wild.id)
+          && meld.tiles.some((item) => item.id === naturalTiles[0].id))), mode);
+      }
     }
   });
 
-  it('en parejas permite bajar esa escalera impura cuando habilita la toma directa del muerto', () => {
+  it('permite bajar esa escalera impura cuando habilita la toma directa del muerto', () => {
     const wilds = [
       tile('pair-natural-dead-joker', null, 0, 'joker'),
       tile('pair-natural-dead-off-color-two', 'green', 2),
@@ -2500,21 +2559,23 @@ describe('turnos de la computadora', () => {
     const dead = Array.from({ length: 11 }, (_, index) =>
       tile(`pair-natural-dead-pile-${index}`, ['red', 'blue', 'green', 'yellow'][index % 4], index + 1));
 
-    for (const wild of wilds) {
-      const naturalTwo = tile(`pair-natural-dead-two-${wild.id}`, 'blue', 2);
-      const four = tile(`pair-natural-dead-four-${wild.id}`, 'blue', 4);
-      const five = tile(`pair-natural-dead-five-${wild.id}`, 'blue', 5);
-      const steps = runComputerTurnSteps(computerState({
-        hand: [naturalTwo, four, five, wild],
-        deadPiles: [[], dead],
-        phase: 'play',
-        mode: 'pairs',
-      }));
-      const deadTakingStep = steps.find((step) => step.players[1].deadTaken);
+    for (const mode of ['pairs', 'individual']) {
+      for (const wild of wilds) {
+        const naturalTwo = tile(`pair-natural-dead-two-${mode}-${wild.id}`, 'blue', 2);
+        const four = tile(`pair-natural-dead-four-${mode}-${wild.id}`, 'blue', 4);
+        const five = tile(`pair-natural-dead-five-${mode}-${wild.id}`, 'blue', 5);
+        const steps = runComputerTurnSteps(computerState({
+          hand: [naturalTwo, four, five, wild],
+          deadPiles: [[], dead],
+          phase: 'play',
+          mode,
+        }), runWildPreferences());
+        const deadTakingStep = steps.find((step) => step.players[1].deadTaken);
 
-      assert.ok(deadTakingStep);
-      assert.ok(deadTakingStep.melds.some((meld) =>
-        meld.kind === 'run' && meld.tiles.some((item) => item.id === wild.id)));
+        assert.ok(deadTakingStep, mode);
+        assert.ok(deadTakingStep.melds.some((meld) =>
+          meld.kind === 'run' && meld.tiles.some((item) => item.id === wild.id)), mode);
+      }
     }
   });
 
@@ -2577,7 +2638,7 @@ describe('turnos de la computadora', () => {
     assert.equal(completedGreenRun.tiles.length, 7);
   });
 
-  it('en parejas reserva el comodín de una escalera aunque el rival haya levantado el muerto', () => {
+  it('reserva el comodín de una escalera aunque el rival haya levantado el muerto', () => {
     const joker = tile('pair-support-joker', null, 0, 'joker');
     const leg = {
       id: 'pair-support-leg',
@@ -2591,51 +2652,55 @@ describe('turnos de la computadora', () => {
       tiles: [4, 5, 6, 7, 8].map((value) => tile(`pair-support-run-${value}`, 'red', value)),
       team: 1,
     };
-    const state = computerState({
-      hand: [joker, tile('pair-support-unmatched-blue', 'blue', 11), tile('pair-support-unmatched-green', 'green', 12)],
-      melds: [run],
-      opponentDeadTaken: true,
-      phase: 'play',
-      mode: 'pairs',
-    });
+    for (const mode of ['pairs', 'individual']) {
+      const state = computerState({
+        hand: [joker, tile(`pair-support-unmatched-blue-${mode}`, 'blue', 11), tile(`pair-support-unmatched-green-${mode}`, 'green', 12)],
+        melds: [run],
+        opponentDeadTaken: true,
+        phase: 'play',
+        mode,
+      });
 
-    const steps = runComputerTurnSteps(state);
-    assert.equal(steps.some((step) => step.melds.some((meld) =>
-      meld.id === run.id && meld.tiles.some((item) => item.id === joker.id))), false);
-    assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === joker.id));
+      const steps = runComputerTurnSteps(state, runWildPreferences());
+      assert.equal(steps.some((step) => step.melds.some((meld) =>
+        meld.id === run.id && meld.tiles.some((item) => item.id === joker.id))), false, mode);
+      assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === joker.id), mode);
 
-    const two = tile('pair-support-two', 'blue', 2);
-    const twoSteps = runComputerTurnSteps(computerState({
-      hand: [two, tile('pair-support-two-blue', 'blue', 11), tile('pair-support-two-green', 'green', 12)],
-      melds: [leg, run],
-      opponentDeadTaken: true,
-      phase: 'play',
-      mode: 'pairs',
-    }));
-    assert.equal(twoSteps.some((step) => step.melds.some((meld) =>
-      meld.id === run.id && meld.tiles.some((item) => item.id === two.id))), false);
+      const two = tile(`pair-support-two-${mode}`, 'blue', 2);
+      const twoSteps = runComputerTurnSteps(computerState({
+        hand: [two, tile(`pair-support-two-blue-${mode}`, 'blue', 11), tile(`pair-support-two-green-${mode}`, 'green', 12)],
+        melds: [leg, run],
+        opponentDeadTaken: true,
+        phase: 'play',
+        mode,
+      }), runWildPreferences());
+      assert.equal(twoSteps.some((step) => step.melds.some((meld) =>
+        meld.id === run.id && meld.tiles.some((item) => item.id === two.id))), false, mode);
 
-    const twoWithOnlyLegSteps = runComputerTurnSteps(computerState({
-      hand: [two, tile('pair-support-only-leg-blue', 'blue', 11), tile('pair-support-only-leg-green', 'green', 12)],
-      melds: [leg],
-      opponentDeadTaken: true,
-      phase: 'play',
-      mode: 'pairs',
-    }));
-    const twoLegMeld = twoWithOnlyLegSteps.flatMap((step) => step.melds).find((meld) => meld.tiles.some((item) => item.id === two.id));
-    assert.ok(twoLegMeld);
-    assert.equal(twoLegMeld.id, leg.id);
+      const twoWithOnlyLegSteps = runComputerTurnSteps(computerState({
+        hand: [two, tile(`pair-support-only-leg-blue-${mode}`, 'blue', 11), tile(`pair-support-only-leg-green-${mode}`, 'green', 12)],
+        melds: [leg],
+        opponentDeadTaken: true,
+        phase: 'play',
+        mode,
+      }), runWildPreferences());
+      if (mode === 'pairs') {
+        const twoLegMeld = twoWithOnlyLegSteps.flatMap((step) => step.melds).find((meld) => meld.tiles.some((item) => item.id === two.id));
+        assert.ok(twoLegMeld, mode);
+        assert.equal(twoLegMeld.id, leg.id);
+      }
 
-    const withoutDeadTaken = runComputerTurnSteps(computerState({
-      hand: [joker, tile('pair-support-no-dead-blue', 'blue', 11), tile('pair-support-no-dead-green', 'green', 12)],
-      melds: [run],
-      phase: 'play',
-      mode: 'pairs',
-    }));
-    assert.equal(withoutDeadTaken.some((step) => step.melds.some((meld) => meld.tiles.some((item) => item.id === joker.id))), false);
+      const withoutDeadTaken = runComputerTurnSteps(computerState({
+        hand: [joker, tile(`pair-support-no-dead-blue-${mode}`, 'blue', 11), tile(`pair-support-no-dead-green-${mode}`, 'green', 12)],
+        melds: [run],
+        phase: 'play',
+        mode,
+      }), runWildPreferences());
+      assert.equal(withoutDeadTaken.some((step) => step.melds.some((meld) => meld.tiles.some((item) => item.id === joker.id))), false, mode);
+    }
   });
 
-  it('en parejas extiende una escalera existente con la ficha natural y reserva el comodín para otras jugadas', () => {
+  it('extiende una escalera existente con la ficha natural y reserva el comodín para otras jugadas', () => {
     const joker = tile('pair-extension-reserve-joker', null, 0, 'joker');
     const naturalEight = tile('pair-extension-reserve-eight', 'red', 8);
     const run = {
@@ -2645,24 +2710,26 @@ describe('turnos de la computadora', () => {
         tile(`pair-extension-reserve-run-${value}`, 'red', value)),
       team: 1,
     };
-    const steps = runComputerTurnSteps(computerState({
-      hand: [
-        joker,
-        naturalEight,
-        tile('pair-extension-reserve-unmatched', 'yellow', 12),
-        tile('pair-extension-reserve-unmatched-two', 'green', 11),
-        tile('pair-extension-reserve-unmatched-three', 'blue', 13),
-      ],
-      melds: [run],
-      opponentDeadTaken: true,
-      phase: 'play',
-      mode: 'pairs',
-    }));
-    const extendedRun = steps.at(-1).melds.find((meld) => meld.id === run.id);
+    for (const mode of ['pairs', 'individual']) {
+      const steps = runComputerTurnSteps(computerState({
+        hand: [
+          joker,
+          naturalEight,
+          tile(`pair-extension-reserve-unmatched-${mode}`, 'yellow', 12),
+          tile(`pair-extension-reserve-unmatched-two-${mode}`, 'green', 11),
+          tile(`pair-extension-reserve-unmatched-three-${mode}`, 'blue', 13),
+        ],
+        melds: [run],
+        opponentDeadTaken: true,
+        phase: 'play',
+        mode,
+      }), runWildPreferences());
+      const extendedRun = steps.at(-1).melds.find((meld) => meld.id === run.id);
 
-    assert.ok(extendedRun.tiles.some((item) => item.id === naturalEight.id));
-    assert.equal(extendedRun.tiles.some((item) => item.id === joker.id), false);
-    assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === joker.id));
+      assert.ok(extendedRun.tiles.some((item) => item.id === naturalEight.id), mode);
+      assert.equal(extendedRun.tiles.some((item) => item.id === joker.id), false, mode);
+      assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === joker.id), mode);
+    }
   });
 
   it('permite completar una canasta pura de seis fichas con un comodín en parejas', () => {
@@ -2720,7 +2787,7 @@ describe('turnos de la computadora', () => {
     assert.equal(steps[0].players[1].hand.length, dead.length);
   });
 
-  it('en parejas extiende con comodín extremo cuando eso permite tomar el muerto directamente', () => {
+  it('extiende con comodín extremo cuando eso permite tomar el muerto directamente', () => {
     const yellowSeven = tile('computer-pairs-dead-yellow-seven', 'yellow', 7);
     const run = {
       id: 'computer-pairs-dead-wild-run',
@@ -2734,36 +2801,38 @@ describe('turnos de la computadora', () => {
     };
     const dead = Array.from({ length: 11 }, (_, index) =>
       tile(`computer-pairs-dead-pile-${index}`, 'blue', index + 3));
-    const initial = computerState({
-      hand: [
-        yellowSeven,
-        ...['red', 'blue', 'green'].map((color) =>
-          tile(`computer-pairs-dead-eight-${color}`, color, 8)),
-      ],
-      melds: [run],
-      deadPiles: [[], dead],
-      phase: 'play',
-      mode: 'pairs',
-    });
-    const state = {
-      ...initial,
-      players: initial.players.map((player) => player.id === 1
-        ? { ...player, aiProfileId: 'data' }
-        : player),
-    };
-    const steps = runComputerTurnSteps(
-      state,
-      AI_PROFILES.find((profile) => profile.id === 'data').preferences,
-      () => 0,
-    );
-    const deadTakingStep = steps.find((step) => step.players[1].deadTaken);
+    for (const mode of ['pairs', 'individual']) {
+      const initial = computerState({
+        hand: [
+          yellowSeven,
+          ...['red', 'blue', 'green'].map((color) =>
+            tile(`computer-pairs-dead-eight-${mode}-${color}`, color, 8)),
+        ],
+        melds: [run],
+        deadPiles: [[], dead],
+        phase: 'play',
+        mode,
+      });
+      const state = {
+        ...initial,
+        players: initial.players.map((player) => player.id === 1
+          ? { ...player, aiProfileId: 'data' }
+          : player),
+      };
+      const steps = runComputerTurnSteps(
+        state,
+        AI_PROFILES.find((profile) => profile.id === 'data').preferences,
+        () => 0,
+      );
+      const deadTakingStep = steps.find((step) => step.players[1].deadTaken);
 
-    assert.ok(deadTakingStep);
-    assert.equal(deadTakingStep.players[1].indirectDead, false);
-    assert.ok(deadTakingStep.melds.find((meld) => meld.id === run.id).tiles.some((item) => item.id === yellowSeven.id));
+      assert.ok(deadTakingStep, mode);
+      assert.equal(deadTakingStep.players[1].indirectDead, false, mode);
+      assert.ok(deadTakingStep.melds.find((meld) => meld.id === run.id).tiles.some((item) => item.id === yellowSeven.id), mode);
+    }
   });
 
-  it('en parejas extiende con comodín extremo cuando eso permite cerrar', () => {
+  it('extiende con comodín extremo cuando eso permite cerrar', () => {
     const yellowSeven = tile('computer-pairs-close-yellow-seven', 'yellow', 7);
     const run = {
       id: 'computer-pairs-close-wild-run',
@@ -2782,27 +2851,29 @@ describe('turnos de la computadora', () => {
         tile(`computer-pairs-close-canasta-${index}`, ['red', 'blue', 'green', 'yellow'][index % 4], 13)),
       team: 1,
     };
-    const initial = computerState({
-      hand: [yellowSeven, tile('computer-pairs-close-green-one', 'green', 1)],
-      melds: [run, canasta],
-      deadTaken: true,
-      phase: 'play',
-      mode: 'pairs',
-    });
-    const state = {
-      ...initial,
-      players: initial.players.map((player) => player.id === 1
-        ? { ...player, aiProfileId: 'data' }
-        : player),
-    };
-    const next = runComputerTurn(
-      state,
-      AI_PROFILES.find((profile) => profile.id === 'data').preferences,
-      () => 0,
-    );
+    for (const mode of ['pairs', 'individual']) {
+      const initial = computerState({
+        hand: [yellowSeven, tile(`computer-pairs-close-green-one-${mode}`, 'green', 1)],
+        melds: [run, canasta],
+        deadTaken: true,
+        phase: 'play',
+        mode,
+      });
+      const state = {
+        ...initial,
+        players: initial.players.map((player) => player.id === 1
+          ? { ...player, aiProfileId: 'data' }
+          : player),
+      };
+      const next = runComputerTurn(
+        state,
+        AI_PROFILES.find((profile) => profile.id === 'data').preferences,
+        () => 0,
+      );
 
-    assert.equal(next.phase, 'round-over');
-    assert.ok(next.melds.find((meld) => meld.id === run.id).tiles.some((item) => item.id === yellowSeven.id));
+      assert.equal(next.phase, 'round-over', mode);
+      assert.ok(next.melds.find((meld) => meld.id === run.id).tiles.some((item) => item.id === yellowSeven.id), mode);
+    }
   });
 
   it('encadena varias combinaciones con comodín para tomar directamente el muerto ignorando layMeldProbability y retencion de juegos', () => {

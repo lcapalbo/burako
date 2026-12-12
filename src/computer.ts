@@ -913,6 +913,7 @@ function evaluateEmptyStockDiscardPile(
   hasCanastaBeforeLift: boolean,
   hasGuaranteedDeadTakingSequence: boolean,
   hasGuaranteedRoundClosingSequence: boolean,
+  shouldReserveUnneededRunWilds: () => boolean,
 ): number {
   if (!hasCanastaAfterLift) return Number.NEGATIVE_INFINITY;
 
@@ -941,6 +942,7 @@ function evaluateEmptyStockDiscardPile(
         hasGuaranteedDeadTakingSequence,
         hasGuaranteedRoundClosingSequence,
         availableTiles,
+        shouldReserveUnneededRunWilds,
       )
     ) return [];
 
@@ -1503,8 +1505,8 @@ function getWildExtensionPenalty(meld: Meld, tile: Tile): number {
   return 100 + Number(becomesImpure) * 100;
 }
 
-function canLayPairsRunWithWild(state: GameState, candidate: GameState): boolean {
-  if (state.mode !== 'pairs') return false;
+function canLayRunWithWild(candidate: GameState, allowNonTacticalWildRun: boolean): boolean {
+  if (!allowNonTacticalWildRun) return false;
   const meld = candidate.melds[candidate.melds.length - 1];
   if (!meld || meld.kind !== 'run') return false;
   const wildcardIndex = getRunWildcardIndex(meld);
@@ -1662,6 +1664,8 @@ function getAllowedComputerMeld(
   hasGuaranteedDeadTakingSequence: boolean,
   hasGuaranteedRoundClosingSequence: boolean,
   availableTiles: Tile[],
+  shouldReserveUnneededRunWilds: () => boolean = () => state.mode === 'pairs',
+  allowNonTacticalWildRun = state.mode === 'pairs',
 ): GameState | null {
   const candidate = tryRuleAction(() => layMeld(state, playerId, tiles.map((tile) => tile.id)));
   if (!candidate || leavesOnlyRestrictedTile(candidate, playerId)) return null;
@@ -1685,14 +1689,15 @@ function getAllowedComputerMeld(
     && !closesRoundAfterMeld()
   ) return null;
   if (
-    state.mode === 'pairs'
-    && meld
-    && hasCheaperAlternativeRun(meld, availableTiles)
+    meld
+    && meld.kind === 'run'
     && !isCanasta(meld)
+    && hasCheaperAlternativeRun(meld, availableTiles)
     && !takesDeadAfterMeld()
     && !canTakeDeadAfterMeld()
     && !closesRoundByDiscard()
     && !closesRoundAfterMeld()
+    && shouldReserveUnneededRunWilds()
   ) return null;
   if (
     hasGuaranteedDeadTakingSequence
@@ -1711,7 +1716,7 @@ function getAllowedComputerMeld(
     && !takesDeadAfterMeld()
     && !canTakeDeadAfterMeld()
     && !closesRoundAfterMeld()
-    && !canLayPairsRunWithWild(state, candidate)
+    && !canLayRunWithWild(candidate, allowNonTacticalWildRun)
   ) return null;
   return candidate;
 }
@@ -1749,6 +1754,17 @@ export function runComputerTurnSteps(
   const team = player.team;
   let next = state;
   const steps: GameState[] = [];
+  let reserveUnneededRunWilds: boolean | undefined;
+  const shouldReserveUnneededRunWilds = () => {
+    if (reserveUnneededRunWilds === undefined) {
+      const probability = state.mode === 'pairs'
+        ? preferences.reserveUnneededRunWildProbabilityForPairs
+        : preferences.reserveUnneededRunWildProbability;
+      reserveUnneededRunWilds = probability >= 1
+        || (probability > 0 && random() < probability);
+    }
+    return reserveUnneededRunWilds;
+  };
   logGameDebug('computer:turn-start', { state: summarizeGameState(state) });
   const applyAction = (description: string, action: (current: GameState) => GameState) => {
     next = action(next);
@@ -1902,6 +1918,7 @@ export function runComputerTurnSteps(
       canTakeDeadFromDiscard,
       canCloseAfterLift,
       liftedForDead.players[playerId].hand,
+      shouldReserveUnneededRunWilds,
     )
     ? {
       kind: 'lay' as const,
@@ -1961,6 +1978,7 @@ export function runComputerTurnSteps(
       ownTeamHasCanasta,
       canTakeDeadFromDiscard,
       canCloseAfterLift,
+      shouldReserveUnneededRunWilds,
     )
     : Number.NEGATIVE_INFINITY;
   const canLiftForEmptyStockScore = emptyStockLiftValue > 0;
@@ -2054,6 +2072,8 @@ export function runComputerTurnSteps(
               hasGuaranteedDeadTakingSequence,
               hasGuaranteedRoundClosingSequence,
               currentHand,
+              shouldReserveUnneededRunWilds,
+              true,
             )
             : null;
         })()
@@ -2231,17 +2251,18 @@ export function runComputerTurnSteps(
           let takesDead: boolean | undefined;
           const takesDeadAfterThisMeld = () => takesDead ??= wildActionTakesDead(next, candidate, playerId);
 
-          if (
-            next.mode === 'pairs'
-            && meld.kind === 'run'
-            && isWild(tile)
-            && !canCompleteCanastaWithCandidate
-          ) {
+          if (meld.kind === 'run' && isWild(tile) && !canCompleteCanastaWithCandidate) {
             const takesDead = takesDeadAfterThisMeld();
             const canTakeDead = canTakeDeadAfterThisMeld();
             const closesRound = closesRoundAfterThisMeld();
             const canCloseRound = canCloseAfterMeldSequence(candidate, playerId);
-            if (!takesDead && !canTakeDead && !closesRound && !canCloseRound) continue;
+            if (
+              !takesDead
+              && !canTakeDead
+              && !closesRound
+              && !canCloseRound
+              && shouldReserveUnneededRunWilds()
+            ) continue;
           }
           if (
             !allowPenalizedCanastaWilds
@@ -2308,6 +2329,8 @@ export function runComputerTurnSteps(
       hasGuaranteedDeadTakingSequence,
       hasGuaranteedRoundClosingSequence,
       currentHand,
+      shouldReserveUnneededRunWilds,
+      true,
     ) !== null || (
       canUseWildMeldAtEmptyStock
       && !(
@@ -2315,9 +2338,9 @@ export function runComputerTurnSteps(
         && isShortRunWithMultipleWilds({ kind: 'run', tiles })
       )
       && !(
-        next.mode === 'pairs'
-        && getCachedMeldKind(tiles) === 'run'
+        getCachedMeldKind(tiles) === 'run'
         && hasCheaperAlternativeRun({ id: 'candidate', kind: 'run', tiles, team }, currentHand)
+        && shouldReserveUnneededRunWilds()
         && !isCanasta({ id: 'candidate', kind: 'run', tiles, team })
       )
       && tryRuleAction(() => layMeld(next, playerId, tiles.map((tile) => tile.id))) !== null

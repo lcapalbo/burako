@@ -8,6 +8,8 @@ export type AiPreferences = {
   avoidOpponentMeldExtensions: boolean;
   layMeldProbability: number;
   layMeldProbabilityForPairs: number;
+  reserveUnneededRunWildProbability: number;
+  reserveUnneededRunWildProbabilityForPairs: number;
   manipulateOpponentOnSinglePlay: boolean;
   ownMeldDiscardPileEvaluationProbability: number;
 };
@@ -27,6 +29,8 @@ export const DEFAULT_AI_PREFERENCES: AiPreferences = {
   avoidOpponentMeldExtensions: false, // Evita que rivales sin canasta lleven sus juegos a cinco o seis fichas.
   layMeldProbability: 0.7, // Probabilidad de bajar una combinación disponible (vs retenerla en su atril) al jugar solo.
   layMeldProbabilityForPairs: 1, // Probabilidad de bajar combinaciones al jugar pareja, para que el compañero sume más fichas.
+  reserveUnneededRunWildProbability: 0.75, // Probabilidad de reservar comodines prescindibles en escaleras al jugar solo.
+  reserveUnneededRunWildProbabilityForPairs: 1, // Probabilidad de reservar comodines prescindibles en escaleras al jugar en pareja.
   manipulateOpponentOnSinglePlay: false, // Retiene juegos largos al bajar otros para influir en los descartes rivales.
   ownMeldDiscardPileEvaluationProbability: 1, // Probabilidad de levantar el pozo para extender juegos propios.
 };
@@ -37,19 +41,19 @@ const preferences = (overrides: Partial<AiPreferences>): AiPreferences => ({
 });
 
 export const AI_PROFILES = [
-  { id: 'bender', name: 'Bender', avatar: '/avatars/bender.svg', preferences: preferences({ discardPileWindow: 8, preferredMeldKind: 'leg', meldKindPreferenceBonus: 5, avoidOpponentMeldExtensions: true, layMeldProbability: 0.8, layMeldProbabilityForPairs: 0.9, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
-  { id: 'daneel-olivaw', name: 'R. Daneel Olivaw', avatar: '/avatars/daneel_olivaw.svg', preferences: preferences({ preferredMeldKind: 'run', avoidOpponentCanastaDiscards: true, avoidOpponentMeldExtensions: true, layMeldProbability: 0.3, layMeldProbabilityForPairs: 0.8, manipulateOpponentOnSinglePlay: true, ownMeldDiscardPileEvaluationProbability: 0.9 }) },
-  { id: 'data', name: 'Data', avatar: '/avatars/data.svg', preferences: preferences({ discardPileWindow: 16, meldKindPreferenceBonus: 3, avoidOpponentCanastaDiscards: true, avoidOpponentMeldExtensions: true, layMeldProbability: 0.5, layMeldProbabilityForPairs: 0.9, manipulateOpponentOnSinglePlay: true, ownMeldDiscardPileEvaluationProbability: 0.7 }) },
-  { id: 'hal-9000', name: 'HAL 9000', avatar: '/avatars/hal_9000.svg', preferences: preferences({ preferredMeldKind: 'leg', meldKindPreferenceBonus: 6, avoidOpponentCanastaDiscards: true, layMeldProbability: 0.7, layMeldProbabilityForPairs: 0.7, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
-  { id: 'multivac', name: 'Multivac', avatar: '/avatars/multivac.svg', preferences: preferences({ preferredMeldKind: 'run', avoidOpponentCanastaDiscards: true, avoidOpponentMeldExtensions: true, layMeldProbability: 0.15, layMeldProbabilityForPairs: 0.85, manipulateOpponentOnSinglePlay: true }) },
-  { id: 'r2-d2', name: 'R2-D2', avatar: '/avatars/r2d2.svg', preferences: preferences({ discardPileWindow: 10, meldKindPreferenceBonus: 4, manipulateOpponentOnSinglePlay: true, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
-  { id: 'robotina', name: 'Robotina', avatar: '/avatars/robotina.svg', preferences: preferences({ discardPileWindow: 12, preferredMeldKind: 'leg', meldKindPreferenceBonus: 5, layMeldProbability: 0.65, layMeldProbabilityForPairs: 0.6, manipulateOpponentOnSinglePlay: true, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
-  { id: 'sonny', name: 'Sonny', avatar: '/avatars/sonny_ns5.svg', preferences: preferences({ discardPileWindow: 16, preferredMeldKind: 'run', meldKindPreferenceBonus: 3, avoidOpponentCanastaDiscards: true, layMeldProbability: 0.5, layMeldProbabilityForPairs: 0.4, manipulateOpponentOnSinglePlay: true, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
-  { id: 'bot', name: 'Bot', avatar: '/avatars/bot.svg', preferences: preferences({ discardPileWindow: 6, preferredMeldKind: 'leg', meldKindPreferenceBonus: 4, layMeldProbability: 0.55, layMeldProbabilityForPairs: 0.7, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
-  { id: 'marvin', name: 'Marvin', avatar: '/avatars/marvin.svg', preferences: preferences({ discardPileWindow: 12, preferredMeldKind: 'run', meldKindPreferenceBonus: 4, layMeldProbability: 0.55, layMeldProbabilityForPairs: 1, ownMeldDiscardPileEvaluationProbability: 0.9 }) },
-  { id: 'computer', name: 'Computadora', avatar: '/avatars/computer.svg', preferences: DEFAULT_AI_PREFERENCES },
-  { id: 'npc', name: 'NPC', avatar: '/avatars/npc.svg', preferences: preferences({ discardPileWindow: 8, meldKindPreferenceBonus: 6, layMeldProbability: 0.45, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
-  { id: 'robot', name: 'Robot', avatar: '/avatars/robot.svg', preferences: preferences({ discardPileWindow: 14, preferredMeldKind: 'run', meldKindPreferenceBonus: 4, avoidOpponentCanastaDiscards: true, layMeldProbability: 0.8, layMeldProbabilityForPairs: 0.5, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
+  { id: 'bender', name: 'Bender', avatar: '/avatars/bender.svg', preferences: preferences({ discardPileWindow: 8, preferredMeldKind: 'leg', meldKindPreferenceBonus: 5, avoidOpponentMeldExtensions: true, layMeldProbability: 0.8, layMeldProbabilityForPairs: 0.9, reserveUnneededRunWildProbability: 0.8, reserveUnneededRunWildProbabilityForPairs: 0.8, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
+  { id: 'daneel-olivaw', name: 'R. Daneel Olivaw', avatar: '/avatars/daneel_olivaw.svg', preferences: preferences({ preferredMeldKind: 'run', avoidOpponentCanastaDiscards: true, avoidOpponentMeldExtensions: true, layMeldProbability: 0.3, layMeldProbabilityForPairs: 0.8, reserveUnneededRunWildProbability: 1, reserveUnneededRunWildProbabilityForPairs: 1, manipulateOpponentOnSinglePlay: true, ownMeldDiscardPileEvaluationProbability: 0.9 }) },
+  { id: 'data', name: 'Data', avatar: '/avatars/data.svg', preferences: preferences({ discardPileWindow: 16, meldKindPreferenceBonus: 3, avoidOpponentCanastaDiscards: true, avoidOpponentMeldExtensions: true, layMeldProbability: 0.5, layMeldProbabilityForPairs: 0.9, reserveUnneededRunWildProbability: 1, reserveUnneededRunWildProbabilityForPairs: 1, manipulateOpponentOnSinglePlay: true, ownMeldDiscardPileEvaluationProbability: 0.7 }) },
+  { id: 'hal-9000', name: 'HAL 9000', avatar: '/avatars/hal_9000.svg', preferences: preferences({ preferredMeldKind: 'leg', meldKindPreferenceBonus: 6, avoidOpponentCanastaDiscards: true, layMeldProbability: 0.7, layMeldProbabilityForPairs: 0.7, reserveUnneededRunWildProbability: 0.75, reserveUnneededRunWildProbabilityForPairs: 0.75, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
+  { id: 'multivac', name: 'Multivac', avatar: '/avatars/multivac.svg', preferences: preferences({ preferredMeldKind: 'run', avoidOpponentCanastaDiscards: true, avoidOpponentMeldExtensions: true, layMeldProbability: 0.15, layMeldProbabilityForPairs: 0.85, reserveUnneededRunWildProbability: 0.7, reserveUnneededRunWildProbabilityForPairs: 0.8, manipulateOpponentOnSinglePlay: true }) },
+  { id: 'r2-d2', name: 'R2-D2', avatar: '/avatars/r2d2.svg', preferences: preferences({ discardPileWindow: 10, meldKindPreferenceBonus: 4, reserveUnneededRunWildProbability: 0.75, reserveUnneededRunWildProbabilityForPairs: 0.75, manipulateOpponentOnSinglePlay: true, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
+  { id: 'robotina', name: 'Robotina', avatar: '/avatars/robotina.svg', preferences: preferences({ discardPileWindow: 12, preferredMeldKind: 'leg', meldKindPreferenceBonus: 5, layMeldProbability: 0.65, layMeldProbabilityForPairs: 0.6, reserveUnneededRunWildProbability: 0.8, reserveUnneededRunWildProbabilityForPairs: 0.7, manipulateOpponentOnSinglePlay: true, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
+  { id: 'sonny', name: 'Sonny', avatar: '/avatars/sonny_ns5.svg', preferences: preferences({ discardPileWindow: 16, preferredMeldKind: 'run', meldKindPreferenceBonus: 3, avoidOpponentCanastaDiscards: true, layMeldProbability: 0.5, layMeldProbabilityForPairs: 0.4, reserveUnneededRunWildProbability: 0.7, reserveUnneededRunWildProbabilityForPairs: 0.6, manipulateOpponentOnSinglePlay: true, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
+  { id: 'bot', name: 'Bot', avatar: '/avatars/bot.svg', preferences: preferences({ discardPileWindow: 6, preferredMeldKind: 'leg', meldKindPreferenceBonus: 4, layMeldProbability: 0.55, layMeldProbabilityForPairs: 0.7, reserveUnneededRunWildProbability: 0.75, reserveUnneededRunWildProbabilityForPairs: 0.7, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
+  { id: 'marvin', name: 'Marvin', avatar: '/avatars/marvin.svg', preferences: preferences({ discardPileWindow: 12, preferredMeldKind: 'run', meldKindPreferenceBonus: 4, layMeldProbability: 0.55, layMeldProbabilityForPairs: 1, reserveUnneededRunWildProbability: 1, reserveUnneededRunWildProbabilityForPairs: 1, ownMeldDiscardPileEvaluationProbability: 0.9 }) },
+  { id: 'computer', name: 'Computadora', avatar: '/avatars/computer.svg', preferences: preferences({ reserveUnneededRunWildProbability: 0.75, reserveUnneededRunWildProbabilityForPairs: 0.75 }) },
+  { id: 'npc', name: 'NPC', avatar: '/avatars/npc.svg', preferences: preferences({ discardPileWindow: 8, meldKindPreferenceBonus: 6, layMeldProbability: 0.45, reserveUnneededRunWildProbability: 0.7, reserveUnneededRunWildProbabilityForPairs: 0.6, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
+  { id: 'robot', name: 'Robot', avatar: '/avatars/robot.svg', preferences: preferences({ discardPileWindow: 14, preferredMeldKind: 'run', meldKindPreferenceBonus: 4, avoidOpponentCanastaDiscards: true, layMeldProbability: 0.8, layMeldProbabilityForPairs: 0.5, reserveUnneededRunWildProbability: 0.8, reserveUnneededRunWildProbabilityForPairs: 0.7, ownMeldDiscardPileEvaluationProbability: 0.6 }) },
 ] as const satisfies readonly AiProfile[];
 
 export type AiProfileId = (typeof AI_PROFILES)[number]['id'];

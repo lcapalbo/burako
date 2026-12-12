@@ -17,6 +17,21 @@ describe('perfiles de IA', () => {
     assert.throws(() => selectUniqueAiProfiles(AI_PROFILES.length + 1), /cantidad de perfiles/);
   });
 
+  it('define probabilidades de reserva de comodines por modalidad en cada perfil', () => {
+    const alwaysReserve = ['data', 'daneel-olivaw', 'marvin'];
+
+    for (const profile of AI_PROFILES) {
+      const { reserveUnneededRunWildProbability: individual, reserveUnneededRunWildProbabilityForPairs: pairs } = profile.preferences;
+      if (alwaysReserve.includes(profile.id)) {
+        assert.equal(individual, 1, profile.id);
+        assert.equal(pairs, 1, profile.id);
+      } else {
+        assert.ok(individual >= 0.6 && individual <= 0.9, `${profile.id}: individual=${individual}`);
+        assert.ok(pairs >= 0.6 && pairs <= 0.9, `${profile.id}: pairs=${pairs}`);
+      }
+    }
+  });
+
   it('normaliza jugadores guardados sin perfil y conserva el perfil ya asignado', () => {
     const fallbackProfile = selectRandomAiProfile(() => 0.5);
     const legacyPlayer = normalizeAiPlayer({ name: 'La computadora' }, () => 0.5);
