@@ -210,6 +210,24 @@ describe('búsqueda de juegos', () => {
 
     assert.equal(getMeldKind(best), 'leg');
   });
+
+  it('prefiere un juego puro cuando empata en tamaño y valor con uno que usa comodín', () => {
+    const naturalRun = [
+      tile('tie-break-blue-four', 'blue', 4),
+      tile('tie-break-blue-three', 'blue', 3),
+      tile('tie-break-blue-five', 'blue', 5),
+      tile('tie-break-blue-two', 'blue', 2),
+    ];
+    const joker = tile('tie-break-joker', null, 0, 'joker');
+    const best = findBestMeld(
+      [...naturalRun.slice(0, 2), joker, naturalRun[2], naturalRun[3]],
+      (tiles) => tiles.length === 4,
+    );
+
+    assert.ok(best);
+    assert.equal(isPureMeld({ id: 'tie-break-result', kind: 'run', tiles: best, team: 0 }), true);
+    assert.ok(naturalRun.every((item) => best.some((candidate) => candidate.id === item.id)));
+  });
 });
 
 describe('descarte de la computadora', () => {
@@ -299,7 +317,7 @@ describe('descarte de la computadora', () => {
     }).id, five.id);
   });
 
-  it('evita descartar la ficha que puraría una canasta de cualquiera de los rivales', () => {
+  it('evita descartar la ficha que haría pura una canasta de cualquiera de los rivales', () => {
     const naturalThree = tile('opponent-purify-three', 'red', 3);
     const joker = tile('opponent-purify-joker', null, 0, 'joker');
     const meld = {
@@ -395,7 +413,7 @@ describe('descarte de la computadora', () => {
     assert.ok([safeFive.id, otherFive.id].includes(discard.id));
   });
 
-  it('considera varias fichas del pozo para purar una canasta rival', () => {
+  it('considera varias fichas del pozo para hacer pura una canasta rival', () => {
     const meld = {
       id: 'opponent-impure-run-with-two-gaps',
       kind: 'run',
@@ -2296,7 +2314,7 @@ describe('turnos de la computadora', () => {
     assert.ok(twos.every((two) => twoSteps.at(-1).players[1].hand.some((item) => item.id === two.id)));
   });
 
-  it('en parejas baja escaleras con #2 comodín solo si está en una posición permitida', () => {
+  it('en parejas baja las escaleras con comodín requerido y reserva el que no hace falta', () => {
     const makeState = (values, mode = 'pairs') => {
       const runTiles = values.map((value, index) => value === null
         ? tile(`pair-wild-joker-${values.join('-')}-${index}`, null, 0, 'joker')
@@ -2308,6 +2326,9 @@ describe('turnos de la computadora', () => {
             ...runTiles,
             tile(`pair-wild-unmatched-blue-${values.join('-')}`, 'blue', 11),
             tile(`pair-wild-unmatched-yellow-${values.join('-')}`, 'yellow', 12),
+            tile(`pair-wild-unmatched-green-${values.join('-')}`, 'green', 10),
+            tile(`pair-wild-unmatched-red-${values.join('-')}`, 'red', 9),
+            tile(`pair-wild-unmatched-blue-two-${values.join('-')}`, 'blue', 1),
           ],
           phase: 'play',
           mode,
@@ -2317,33 +2338,148 @@ describe('turnos de la computadora', () => {
     const containsFullRun = (steps, runTiles) => steps.some((step) => step.melds.some((meld) =>
       runTiles.every((runTile) => meld.tiles.some((item) => item.id === runTile.id))));
     const allowedSequences = [[5, 2, 7], [2, 5, 6], [4, 5, 2, 7]];
-
     for (const sequence of allowedSequences) {
       const { runTiles, state } = makeState(sequence);
       const steps = runComputerTurnSteps(state);
-      assert.equal(containsFullRun(steps, runTiles), true);
+      assert.equal(containsFullRun(steps, runTiles), true, `Debe bajar la escalera ${sequence.join('-')}`);
     }
 
     for (const sequence of [[4, 5, 6, 2], [2, 4, 5, 6]]) {
       const { runTiles, state } = makeState(sequence);
       const steps = runComputerTurnSteps(state);
-      assert.equal(containsFullRun(steps, runTiles), false, `No debe bajar la escalera ${sequence.join('-')}`);
+      assert.equal(containsFullRun(steps, runTiles), false, `Debe reservar el comodín de ${sequence.join('-')}`);
     }
 
     for (const sequence of [[5, null, 7], [null, 5, 6], [4, 5, null, 7]]) {
       const { runTiles, state } = makeState(sequence);
       const steps = runComputerTurnSteps(state);
-      assert.equal(containsFullRun(steps, runTiles), true);
+      assert.equal(containsFullRun(steps, runTiles), true, `Debe usar el comodín requerido de ${sequence.join('-')}`);
     }
 
     for (const sequence of [[4, 5, 6, null], [null, 5, 6, 7]]) {
       const { runTiles, state } = makeState(sequence);
       const steps = runComputerTurnSteps(state);
-      assert.equal(containsFullRun(steps, runTiles), false);
+      assert.equal(containsFullRun(steps, runTiles), false, `Debe reservar el comodín de ${sequence.join('-')}`);
     }
 
     const individual = runComputerTurnSteps(makeState([5, 2, 7], 'individual').state);
     assert.equal(individual.some((step) => step.melds.length > 0), false);
+  });
+
+  it('en parejas reserva el comodín adicional cuando 2,4,5 ya forma una escalera', () => {
+    const wilds = [
+      tile('pair-natural-two-special-joker', null, 0, 'joker'),
+      tile('pair-natural-two-off-color-two', 'green', 2),
+    ];
+
+    for (const wild of wilds) {
+      const naturalTwo = tile(`pair-natural-two-${wild.id}`, 'blue', 2);
+      const four = tile(`pair-natural-four-${wild.id}`, 'blue', 4);
+      const five = tile(`pair-natural-five-${wild.id}`, 'blue', 5);
+      const state = computerState({
+        hand: [
+          wild,
+          naturalTwo,
+          four,
+          five,
+          tile(`pair-natural-unmatched-${wild.id}`, 'red', 11),
+          tile(`pair-natural-unmatched-two-${wild.id}`, 'green', 12),
+          tile(`pair-natural-unmatched-three-${wild.id}`, 'yellow', 9),
+        ],
+        phase: 'play',
+        mode: 'pairs',
+      });
+      const steps = runComputerTurnSteps(state);
+      const runs = steps.flatMap((step) => step.melds).filter((meld) =>
+        meld.kind === 'run'
+        && [naturalTwo, four, five].every((item) =>
+          meld.tiles.some((meldTile) => meldTile.id === item.id)));
+
+      assert.ok(runs.some((meld) => meld.tiles.length === 3));
+      assert.ok(runs.every((meld) => !meld.tiles.some((item) => item.id === wild.id)));
+      assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === wild.id));
+    }
+  });
+
+  it('en parejas reserva el #2 aunque pueda bajarlo en su posición natural', () => {
+    const wilds = [
+      tile('pair-natural-alternative-joker', null, 0, 'joker'),
+      tile('pair-natural-alternative-off-color-two', 'green', 2),
+    ];
+
+    for (const wild of wilds) {
+      const naturalTiles = [2, 3, 4, 5].map((value) =>
+        tile(`pair-natural-alternative-${wild.id}-${value}`, 'blue', value));
+      const steps = runComputerTurnSteps(computerState({
+        hand: [
+          wild,
+          ...naturalTiles,
+          tile(`pair-natural-alternative-unmatched-${wild.id}`, 'red', 11),
+          tile(`pair-natural-alternative-unmatched-two-${wild.id}`, 'yellow', 9),
+        ],
+        phase: 'play',
+        mode: 'pairs',
+      }));
+      const naturalRun = steps.flatMap((step) => step.melds).find((meld) =>
+        meld.kind === 'run'
+        && naturalTiles.slice(1).every((item) =>
+          meld.tiles.some((meldTile) => meldTile.id === item.id)));
+
+      assert.ok(naturalRun);
+      assert.equal(naturalRun.tiles.length, 3);
+      assert.ok(!naturalRun.tiles.some((item) => item.id === naturalTiles[0].id));
+      assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === naturalTiles[0].id));
+      assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === wild.id));
+    }
+  });
+
+  it('en parejas permite la canasta de escalera con #2 natural y comodín especial o #2 de otro color', () => {
+    const wilds = [
+      tile('pair-natural-canasta-joker', null, 0, 'joker'),
+      tile('pair-natural-canasta-off-color-two', 'green', 2),
+    ];
+
+    for (const wild of wilds) {
+      const naturalTiles = [2, 3, 4, 5, 6, 8].map((value) =>
+        tile(`pair-natural-canasta-${wild.id}-${value}`, 'blue', value));
+      const steps = runComputerTurnSteps(computerState({
+        hand: [...naturalTiles, wild],
+        phase: 'play',
+        mode: 'pairs',
+      }));
+
+      assert.ok(steps.some((step) => step.melds.some((meld) =>
+        meld.kind === 'run'
+        && isCanasta(meld)
+        && meld.tiles.some((item) => item.id === wild.id)
+        && meld.tiles.some((item) => item.id === naturalTiles[0].id))));
+    }
+  });
+
+  it('en parejas permite bajar esa escalera impura cuando habilita la toma directa del muerto', () => {
+    const wilds = [
+      tile('pair-natural-dead-joker', null, 0, 'joker'),
+      tile('pair-natural-dead-off-color-two', 'green', 2),
+    ];
+    const dead = Array.from({ length: 11 }, (_, index) =>
+      tile(`pair-natural-dead-pile-${index}`, ['red', 'blue', 'green', 'yellow'][index % 4], index + 1));
+
+    for (const wild of wilds) {
+      const naturalTwo = tile(`pair-natural-dead-two-${wild.id}`, 'blue', 2);
+      const four = tile(`pair-natural-dead-four-${wild.id}`, 'blue', 4);
+      const five = tile(`pair-natural-dead-five-${wild.id}`, 'blue', 5);
+      const steps = runComputerTurnSteps(computerState({
+        hand: [naturalTwo, four, five, wild],
+        deadPiles: [[], dead],
+        phase: 'play',
+        mode: 'pairs',
+      }));
+      const deadTakingStep = steps.find((step) => step.players[1].deadTaken);
+
+      assert.ok(deadTakingStep);
+      assert.ok(deadTakingStep.melds.some((meld) =>
+        meld.kind === 'run' && meld.tiles.some((item) => item.id === wild.id)));
+    }
   });
 
   it('Data convierte una escalera verde 3-7 en canasta pura con el 1 y el 2 del pozo', () => {
@@ -2405,7 +2541,7 @@ describe('turnos de la computadora', () => {
     assert.equal(completedGreenRun.tiles.length, 7);
   });
 
-  it('en parejas agrega un comodín a juegos puros largos si el rival levantó el muerto, y prefiere la escalera', () => {
+  it('en parejas reserva el comodín de una escalera aunque el rival haya levantado el muerto', () => {
     const joker = tile('pair-support-joker', null, 0, 'joker');
     const leg = {
       id: 'pair-support-leg',
@@ -2421,18 +2557,16 @@ describe('turnos de la computadora', () => {
     };
     const state = computerState({
       hand: [joker, tile('pair-support-unmatched-blue', 'blue', 11), tile('pair-support-unmatched-green', 'green', 12)],
-      melds: [leg, run],
+      melds: [run],
       opponentDeadTaken: true,
       phase: 'play',
       mode: 'pairs',
     });
 
     const steps = runComputerTurnSteps(state);
-    const jokerMeld = steps.flatMap((step) => step.melds).find((meld) => meld.tiles.some((item) => item.id === joker.id));
-
-    assert.ok(jokerMeld);
-    assert.equal(jokerMeld.id, run.id);
-    assert.ok(steps.some((step) => step.melds.some((meld) => meld.id === leg.id && meld.tiles.length === 5)));
+    assert.equal(steps.some((step) => step.melds.some((meld) =>
+      meld.id === run.id && meld.tiles.some((item) => item.id === joker.id))), false);
+    assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === joker.id));
 
     const two = tile('pair-support-two', 'blue', 2);
     const twoSteps = runComputerTurnSteps(computerState({
@@ -2442,9 +2576,8 @@ describe('turnos de la computadora', () => {
       phase: 'play',
       mode: 'pairs',
     }));
-    const twoMeld = twoSteps.flatMap((step) => step.melds).find((meld) => meld.tiles.some((item) => item.id === two.id));
-    assert.ok(twoMeld);
-    assert.equal(twoMeld.id, run.id);
+    assert.equal(twoSteps.some((step) => step.melds.some((meld) =>
+      meld.id === run.id && meld.tiles.some((item) => item.id === two.id))), false);
 
     const twoWithOnlyLegSteps = runComputerTurnSteps(computerState({
       hand: [two, tile('pair-support-only-leg-blue', 'blue', 11), tile('pair-support-only-leg-green', 'green', 12)],
@@ -2464,6 +2597,36 @@ describe('turnos de la computadora', () => {
       mode: 'pairs',
     }));
     assert.equal(withoutDeadTaken.some((step) => step.melds.some((meld) => meld.tiles.some((item) => item.id === joker.id))), false);
+  });
+
+  it('en parejas extiende una escalera existente con la ficha natural y reserva el comodín para otras jugadas', () => {
+    const joker = tile('pair-extension-reserve-joker', null, 0, 'joker');
+    const naturalEight = tile('pair-extension-reserve-eight', 'red', 8);
+    const run = {
+      id: 'pair-extension-reserve-run',
+      kind: 'run',
+      tiles: [4, 5, 6, 7].map((value) =>
+        tile(`pair-extension-reserve-run-${value}`, 'red', value)),
+      team: 1,
+    };
+    const steps = runComputerTurnSteps(computerState({
+      hand: [
+        joker,
+        naturalEight,
+        tile('pair-extension-reserve-unmatched', 'yellow', 12),
+        tile('pair-extension-reserve-unmatched-two', 'green', 11),
+        tile('pair-extension-reserve-unmatched-three', 'blue', 13),
+      ],
+      melds: [run],
+      opponentDeadTaken: true,
+      phase: 'play',
+      mode: 'pairs',
+    }));
+    const extendedRun = steps.at(-1).melds.find((meld) => meld.id === run.id);
+
+    assert.ok(extendedRun.tiles.some((item) => item.id === naturalEight.id));
+    assert.equal(extendedRun.tiles.some((item) => item.id === joker.id), false);
+    assert.ok(steps.at(-1).players[1].hand.some((item) => item.id === joker.id));
   });
 
   it('permite completar una canasta pura de seis fichas con un comodín en parejas', () => {

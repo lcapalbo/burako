@@ -1,8 +1,5 @@
 # 0001: Aplicación web con React, TypeScript y Vite
 
-- Estado: Aceptada
-- Fecha: 2026-10-30
-
 ## Contexto
 
 El proyecto ofrece una experiencia de Burako en navegador y necesita una interfaz interactiva que pueda desarrollarse y compilarse con un flujo liviano.

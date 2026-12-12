@@ -1,8 +1,5 @@
 # 0004: Renderizado de reglas en la interfaz
 
-- Estado: Aceptada
-- Fecha: 2026-11-01
-
 ## Contexto
 
 La aplicación necesita presentar el reglamento completo desde la pantalla de bienvenida y durante la partida. El documento existente usa Markdown con listas, énfasis y tablas GFM, y debe seguir siendo la única fuente de las reglas.

@@ -11,4 +11,4 @@ Este directorio registra las decisiones técnicas vigentes del proyecto mediante
 - [0005: Aplicación web instalable y uso sin conexión](0005-pwa-instalable.md)
 - [0006: Búsqueda táctica acotada para la IA](0006-busqueda-tactica-ia.md)
 
-Al cambiar una decisión, marcá el registro anterior como `Reemplazada`, enlazá la decisión sucesora y actualizá esta lista. No uses estos registros para reemplazar las reglas funcionales de [`../../reglas-burako.md`](../../reglas-burako.md).
+Al cambiar una decisión, actualizá el archivo correspondiente para representar el estado vigente. No uses estos registros para reemplazar las reglas funcionales de [`../../reglas-burako.md`](../../reglas-burako.md) ni para mantener un histórico del cambio de decisiones.

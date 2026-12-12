@@ -1,8 +1,5 @@
 # 0003: Persistencia local de la partida
 
-- Estado: Aceptada
-- Fecha: 2026-10-30
-
 ## Contexto
 
 La aplicación está planteada como una partida local en navegador y no cuenta con backend ni autenticación.

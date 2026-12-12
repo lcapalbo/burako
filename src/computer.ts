@@ -111,6 +111,38 @@ function isNaturalMeld(tiles: Tile[]): boolean {
   return !tiles.some(isWild);
 }
 
+function hasCheaperAlternativeRun(meld: Meld, availableTiles: Tile[]): boolean {
+  if (meld.kind !== 'run' || !meld.tiles.some(isWild)) return false;
+  const meldTileIds = new Set(meld.tiles.map((tile) => tile.id));
+  const meldWildIds = new Set(meld.tiles.filter(isWild).map((tile) => tile.id));
+  const wildCost = (tiles: Tile[]) => {
+    const runColor = tiles.find((tile) => tile.kind === 'number' && tile.value !== 2)?.color;
+    return tiles.filter(isWild).reduce((cost, tile) =>
+      cost + tilePoints(tile) + (tile.value === 2 && tile.color !== runColor ? 1 : 0), 0);
+  };
+  const candidateWildCost = wildCost(meld.tiles);
+  const isBetterAlternative = (tiles: Tile[]) =>
+    tiles.filter((tile) => meldTileIds.has(tile.id)).length >= 2
+    && [...meldWildIds].some((id) => !tiles.some((tile) => tile.id === id))
+    && getMeldKind(tiles) === 'run'
+    && wildCost(tiles) < candidateWildCost;
+
+  for (const wild of meld.tiles.filter(isWild)) {
+    const withoutWild = meld.tiles.filter((tile) => tile.id !== wild.id);
+    if (getMeldKind(withoutWild) === 'run' && wildCost(withoutWild) < candidateWildCost) return true;
+  }
+
+  for (let first = 0; first < availableTiles.length - 2; first += 1) {
+    for (let second = first + 1; second < availableTiles.length - 1; second += 1) {
+      for (let third = second + 1; third < availableTiles.length; third += 1) {
+        const tiles = [availableTiles[first], availableTiles[second], availableTiles[third]];
+        if (isBetterAlternative(tiles)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 function getCentralRunMeld(tiles: Tile[]): Tile[] {
   if (tiles.length < 5 || tiles.length > 6 || getCachedMeldKind(tiles) !== 'run') return tiles;
   const ordered = [...tiles].sort((a, b) => a.value - b.value);
@@ -377,6 +409,7 @@ export function findBestMeld(
 ): Tile[] | null {
   let best: Tile[] | null = null;
   let bestValue = 0;
+  let bestIsPure = false;
   const selected: Tile[] = [];
   const search = (start: number) => {
     if (!consumeMeldSearchNode(budget)) return;
@@ -387,9 +420,11 @@ export function findBestMeld(
           ? preferences.meldKindPreferenceBonus
           : 0;
         const value = selected.length * 10 + (selected.length >= 7 ? 100 : 0) + preferenceBonus;
-        if (value > bestValue) {
+        const isPure = isPureMeld({ id: 'candidate', kind, tiles: selected, team: 0 });
+        if (value > bestValue || (value === bestValue && isPure && !bestIsPure)) {
           best = [...selected];
           bestValue = value;
+          bestIsPure = isPure;
         }
       }
     }
@@ -899,6 +934,7 @@ function evaluateEmptyStockDiscardPile(
         tiles,
         hasGuaranteedDeadTakingSequence,
         hasGuaranteedRoundClosingSequence,
+        availableTiles,
       )
     ) return [];
 
@@ -1619,6 +1655,7 @@ function getAllowedComputerMeld(
   tiles: Tile[],
   hasGuaranteedDeadTakingSequence: boolean,
   hasGuaranteedRoundClosingSequence: boolean,
+  availableTiles: Tile[],
 ): GameState | null {
   const candidate = tryRuleAction(() => layMeld(state, playerId, tiles.map((tile) => tile.id)));
   if (!candidate || leavesOnlyRestrictedTile(candidate, playerId)) return null;
@@ -1631,6 +1668,17 @@ function getAllowedComputerMeld(
   const closesRoundAfterMeld = () => closesRound ??= canCloseAfterMeldSequence(candidate, playerId);
   let meldClosesRound: boolean | undefined;
   const closesRoundByDiscard = () => meldClosesRound ??= meldActionClosesRound(candidate, playerId);
+  const meld = candidate.melds[candidate.melds.length - 1];
+  if (
+    state.mode === 'pairs'
+    && meld
+    && hasCheaperAlternativeRun(meld, availableTiles)
+    && !isCanasta(meld)
+    && !takesDeadAfterMeld()
+    && !canTakeDeadAfterMeld()
+    && !closesRoundByDiscard()
+    && !closesRoundAfterMeld()
+  ) return null;
   if (
     hasGuaranteedDeadTakingSequence
     && !closesByPhase
@@ -1838,6 +1886,7 @@ export function runComputerTurnSteps(
       candidateMeldPlan.tiles,
       canTakeDeadFromDiscard,
       canCloseAfterLift,
+      liftedForDead.players[playerId].hand,
     )
     ? {
       kind: 'lay' as const,
@@ -1989,6 +2038,7 @@ export function runComputerTurnSteps(
               tilesToPlay,
               hasGuaranteedDeadTakingSequence,
               hasGuaranteedRoundClosingSequence,
+              currentHand,
             )
             : null;
         })()
@@ -2101,6 +2151,9 @@ export function runComputerTurnSteps(
         if (shouldPreservePureRun(meld)) continue;
         const meldHand = canCompleteOwnCanastaWithCurrentHand
           ? [...extensionHand].sort((a, b) => tilePoints(b) - tilePoints(a))
+          : next.mode === 'pairs' && meld.kind === 'run'
+          ? [...extensionHand].sort((a, b) =>
+            Number(isWild(a)) - Number(isWild(b)))
           : canSupportMeld(meld)
           ? [...extensionHand].sort((a, b) => Number(supportsCanastaWithWild(meld, b)) - Number(supportsCanastaWithWild(meld, a)))
           : prioritizeDeadTakingWilds
@@ -2116,6 +2169,13 @@ export function runComputerTurnSteps(
           const actionIsWild = isActionWild(meld, tile);
           const candidateMeld = candidate.melds.find((candidateMeld) => candidateMeld.id === meld.id);
           const candidateMeldIsCanasta = Boolean(candidateMeld && isCanasta(candidateMeld));
+          const canCompleteCanastaWithCandidate = candidateMeldIsCanasta
+            || Boolean(candidateMeld && canExtendMeldWithDiscardTiles(
+              candidateMeld,
+              candidate.players[playerId].hand,
+              7 - candidateMeld.tiles.length,
+              () => true,
+            ));
           const candidateMeldIsPureCanasta = Boolean(
             candidateMeld
             && candidateMeldIsCanasta
@@ -2156,6 +2216,18 @@ export function runComputerTurnSteps(
           let takesDead: boolean | undefined;
           const takesDeadAfterThisMeld = () => takesDead ??= wildActionTakesDead(next, candidate, playerId);
 
+          if (
+            next.mode === 'pairs'
+            && meld.kind === 'run'
+            && isWild(tile)
+            && !canCompleteCanastaWithCandidate
+          ) {
+            const takesDead = takesDeadAfterThisMeld();
+            const canTakeDead = canTakeDeadAfterThisMeld();
+            const closesRound = closesRoundAfterThisMeld();
+            const canCloseRound = canCloseAfterMeldSequence(candidate, playerId);
+            if (!takesDead && !canTakeDead && !closesRound && !canCloseRound) continue;
+          }
           if (
             !allowPenalizedCanastaWilds
             && prioritizeDeadTakingWilds
@@ -2220,8 +2292,15 @@ export function runComputerTurnSteps(
       tiles,
       hasGuaranteedDeadTakingSequence,
       hasGuaranteedRoundClosingSequence,
+      currentHand,
     ) !== null || (
       canUseWildMeldAtEmptyStock
+      && !(
+        next.mode === 'pairs'
+        && getCachedMeldKind(tiles) === 'run'
+        && hasCheaperAlternativeRun({ id: 'candidate', kind: 'run', tiles, team }, currentHand)
+        && !isCanasta({ id: 'candidate', kind: 'run', tiles, team })
+      )
       && tryRuleAction(() => layMeld(next, playerId, tiles.map((tile) => tile.id))) !== null
     );
     const bestMeldForCurrentHand = state.stock.length === 0 && ownTeamHasCanastaNow

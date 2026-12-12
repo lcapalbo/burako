@@ -1,8 +1,5 @@
 # 0005: Aplicación web instalable y uso sin conexión
 
-- Estado: Aceptada
-- Fecha: 2026-11-10
-
 ## Contexto
 
 La aplicación se publica como sitio estático bajo `/burako/`, no requiere backend y guarda la partida en el navegador. Se desea permitir su instalación y el juego sin conexión después de la primera visita.

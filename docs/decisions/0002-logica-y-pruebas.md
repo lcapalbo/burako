@@ -1,8 +1,5 @@
 # 0002: Lógica de juego independiente y pruebas con Node
 
-- Estado: Aceptada
-- Fecha: 2026-10-30
-
 ## Contexto
 
 Las reglas de turnos, combinaciones y puntaje deben poder verificarse sin depender de la interfaz. El proyecto ya separa estas operaciones de los componentes React.

@@ -1,8 +1,5 @@
 # 0006: Búsqueda táctica acotada para la IA
 
-- Estado: Aceptada
-- Fecha: 2026-12-06
-
 ## Contexto
 
 Las heurísticas voraces pueden consumir una ficha en una jugada local y perder una secuencia mejor: completar o acercarse a una canasta, aprovechar varias fichas de un pozo o conservar comodines para otros juegos. La evaluación exhaustiva de todas las combinaciones tampoco es adecuada para manos grandes ni para pozos largos.
@@ -19,7 +16,7 @@ Las reglas de legalidad siguen perteneciendo al motor del juego. Los resultados 
 - Las regresiones deben verificar tanto la jugada elegida como los casos donde la búsqueda no encuentra una mejora y se conserva el comportamiento de respaldo.
 - Las búsquedas pueden priorizar canastas puras, juegos naturales, combinaciones disjuntas y la utilidad neta de las fichas; no alteran las reglas funcionales documentadas en [`../../reglas-burako.md`](../../reglas-burako.md).
 - Las optimizaciones mediante memoización deben respetar el alcance de validez de cada resultado y no introducir estado global obsoleto.
-- En parejas, la preferencia de conservar un comodín en el interior de una escalera se aplica a bajadas normales. Puede ceder cuando una extensión inmediata permite tomar el muerto directamente o cerrar; esa excepción evita inconsistencias entre la planificación y la ejecución.
+- En parejas, se reserva un comodín de escalera, incluido un #2 en su posición natural, cuando hay una alternativa válida que usa menos valor en comodines; se priorizan los #2 del color de la escalera frente a comodines especiales o #2 de otro color. Al extender una escalera existente también se reserva cualquier #2 o comodín, salvo que la extensión complete una canasta, habilite tomar el muerto o permita cerrar. Las extensiones intermedias que llevan a una canasta se consideran parte de esa jugada. Las jugadas tácticas pueden justificar comodines en cualquier posición. En empates de tamaño y valor, `findBestMeld()` prefiere juegos puros.
 - Los predictores que buscan tomar el muerto o cerrar deben contemplar las mismas restricciones finales que el ejecutor. Las extensiones largas con comodines pueden aplicarse en bloque si el estado válido final no puede alcanzarse por agregado individual.
 - Al evaluar si conviene levantar el pozo, la decisión debe comparar no solo juegos nuevos formables con ese pozo, sino también extensiones compatibles con juegos propios existentes. La acción elegida debe conservarse para ejecutar después de levantar el pozo, evitando que una rama posterior la reemplaze por una extensión improvisada.
 - Para escaleras, esa comparación debe considerar canastas, purificación, aprovechamiento de fichas y competencia entre escalas existentes y nuevas. Una canasta ya formada solo justifica prioridad de extensión cuando puede purificarse o la jugada permite cerrar.
