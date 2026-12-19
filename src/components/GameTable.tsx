@@ -325,7 +325,10 @@ export function GameTable({
                               {shownTiles.map((tile, tileIndex) => {
                                 const selectedForPreview = canAddSelection && selection.includes(tile.id);
                                 const normalOverlapInMinimum = meldDensity === 'minimum' && meld.kind === 'run'
-                                  && (tileIndex === 0 || (jokerIndex >= 0 && (tileIndex === jokerIndex - 1 || tileIndex === jokerIndex + 1)));
+                                  && (tileIndex === 0 || (jokerIndex >= 0 && (
+                                    tileIndex === jokerIndex - 1
+                                    || (tileIndex === jokerIndex + 1 && tileIndex < shownTiles.length - 1)
+                                  )));
                                 return <TileFace
                                   tile={tile}
                                   key={tile.id}
