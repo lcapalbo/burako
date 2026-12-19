@@ -285,8 +285,9 @@ h1 em { color: var(--coral); font-weight: 500; }
 .meld-games { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 3px 8px; }
 .felt-table.is-minimum-melds .meld-games { gap: 8px 24px; }
 .meld-group { width: fit-content; max-width: 100%; min-width: 0; }
+.meld-games > .meld-group.has-preview { padding-right: 4px; }
 .meld-target { cursor: pointer; }
-.meld-new-preview { display: block; padding: 0; border: 0; color: inherit; background: none; font: inherit; text-align: left; }
+.meld-new-preview { display: block; padding: 0; padding-left: 4px; border: 0; color: inherit; background: none; font: inherit; text-align: left; }
 .meld-target:focus-visible { outline: 2px solid var(--lemon); outline-offset: 3px; }
 .canasta-badge { padding: 3px 5px; border-radius: 2px; color: #27392e; background: var(--lemon); font-size: 8px; font-weight: 800; }
 .meld-tiles { position: relative; display: flex; flex-wrap: wrap; overflow: visible; width: max-content; max-width: 100%; padding: 6px 2px 10px; }

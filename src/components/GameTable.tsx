@@ -226,7 +226,7 @@ export function GameTable({
               && game.phase !== 'match-over'
               && game.players.find((player) => player.id === game.currentPlayer)?.team === team;
             const newMeldPreview = canLaySelection && <button
-              className="meld-group meld-target meld-new-preview"
+              className="meld-group meld-target meld-new-preview has-preview"
               type="button"
               aria-label={`Bajar juego de ${selectedTiles.length} fichas`}
               onClick={() => onLayMeld(selection)}
@@ -313,7 +313,7 @@ export function GameTable({
                             ? shownTiles.findIndex((tile) => tile.kind === 'joker' || (tile.value === 2 && runColor !== null && tile.color !== runColor))
                             : -1;
                           return <div
-                            className={`meld-group ${canAddSelection ? 'meld-target' : ''}`}
+                            className={`meld-group ${canAddSelection ? 'meld-target has-preview' : ''}`}
                             key={meld.id}
                             role={canAddSelection ? 'button' : undefined}
                             tabIndex={canAddSelection ? 0 : undefined}
